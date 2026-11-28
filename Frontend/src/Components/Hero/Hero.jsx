@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi'
 import './Hero.css'
 
-import home1 from '../../assets/Home-1.jpeg'
+import home1 from '../../assets/Home-1.png'
 import home2 from '../../assets/WhatsApp Image 2026-11-27 at 12.05.02.jpeg'
 import home3 from '../../assets/WhatsApp Image 2026-11-27 at 12.05.06.jpeg'
 import home4 from '../../assets/WhatsApp Image 2026-11-27 at 12.05.09.jpeg'

@@ -48,12 +48,9 @@ const Navbar = () => {
           <NavLink to="/product" className={linkClass}>Product</NavLink>
         </nav>
 
-        {/* Center logo (absolute, always centered) */}
+        {/* Center logo */}
         <Link to="/" className="navbar__logo" aria-label="Devguru Agarbatti home">
-          <span className="navbar__logo-ring">
-            <img src={logo} alt="Devguru Agarbatti" className="navbar__logo-img" />
-            <span className="navbar__logo-shine" aria-hidden="true" />
-          </span>
+          <img src={logo} alt="Devguru Agarbatti" className="navbar__logo-img" />
         </Link>
 
         {/* Right links + buttons */}
@@ -108,11 +105,11 @@ const Navbar = () => {
         <div className="navbar__drawer-actions">
           <Link to="/account" className="navbar__btn navbar__btn--account" onClick={closeMenu}>
             <FiUser className="navbar__btn-icon" />
-            <span>Account</span>
+            <span className="navbar__btn-text">Account</span>
           </Link>
           <Link to="/cart" className="navbar__btn navbar__btn--cart" onClick={closeMenu}>
             <FiShoppingCart className="navbar__btn-icon" />
-            <span>Add to Cart</span>
+            <span className="navbar__btn-text">Add to Cart</span>
             <span className="navbar__badge">{cartCount}</span>
           </Link>
         </div>

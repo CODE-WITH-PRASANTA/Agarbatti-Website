@@ -1,9 +1,23 @@
-import React from 'react'
+
+import React from "react";
+import Breadcrumb from "../../Components/Breadcrumb/Breadcrumb";
+import AboutMain from "../../Components/AboutMain/AboutMain";
+import AboutTwo from "../../Components/AboutTwo/AboutTwo";
 
 const About = () => {
   return (
-    <div>About</div>
-  )
-}
+    <>
+      <Breadcrumb
+        title="About Us"
+        subtitle="Discover the fragrance, tradition and quality of Devguru Agarbatti."
+      />
 
-export default About
+         <div className="about-page">
+         <AboutMain/>
+         <AboutTwo/>
+      </div>
+    </>
+  );
+};
+
+export default About;
