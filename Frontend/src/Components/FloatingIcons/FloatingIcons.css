@@ -1,0 +1,364 @@
+/* =========================================
+   FLOATING ICONS — PURPLE & GOLD PREMIUM EDITION
+   Matches the Devguru Agarbatti palette
+========================================= */
+
+.FloatingIcons {
+  --size: 54px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Brand palette */
+  --FloatingIcons-purple-deep: #3a0d55;
+  --FloatingIcons-purple: #5b1a7a;
+  --FloatingIcons-purple-light: #8a3bb5;
+  --FloatingIcons-gold: #e8b33c;
+  --FloatingIcons-gold-soft: #f8e08e;
+  --FloatingIcons-cream: #fff8ef;
+
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+/* ---------- Item wrapper (carries the glow behind the button) ---------- */
+
+.FloatingIcons__item {
+  position: relative;
+  isolation: isolate;
+  width: var(--size);
+  height: var(--size);
+  animation: FloatingIcons-enter 700ms var(--ease-out) backwards;
+  animation-delay: calc(var(--enter, 0) * 140ms + 400ms);
+}
+
+/* Rotating, blurred halo */
+.FloatingIcons__item::before {
+  position: absolute;
+  inset: -7px;
+  z-index: -2;
+  content: "";
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0%,
+    var(--glow) 18%,
+    transparent 40%,
+    var(--glow-2) 62%,
+    transparent 82%,
+    var(--glow) 100%
+  );
+  filter: blur(9px);
+  opacity: 0.85;
+  animation: FloatingIcons-spin 4.5s linear infinite;
+  pointer-events: none;
+}
+
+/* Soft expanding pulse ring */
+.FloatingIcons__item::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  border-radius: 50%;
+  border: 2px solid var(--glow);
+  opacity: 0;
+  animation: FloatingIcons-ripple 2.8s ease-out infinite;
+  pointer-events: none;
+}
+
+.FloatingIcons__item--whatsapp::after {
+  animation-delay: 1.1s;
+}
+
+/* ---------- Colour tokens ---------- */
+
+/* Call: royal purple with gold glow */
+.FloatingIcons__item--call {
+  --bg: linear-gradient(145deg, #8a3bb5 0%, #5b1a7a 50%, #3a0d55 100%);
+  --glow: #a95bd6;
+  --glow-2: #e8b33c;
+  --rim: rgba(248, 224, 142, 0.75);
+  --icon: #f8e08e;
+}
+
+/* WhatsApp: deep emerald so it stays recognisable, finished with a gold rim */
+.FloatingIcons__item--whatsapp {
+  --bg: linear-gradient(145deg, #3fd47a 0%, #1a9d52 50%, #0b6b37 100%);
+  --glow: #25d366;
+  --glow-2: #f8e08e;
+  --rim: rgba(248, 224, 142, 0.75);
+  --icon: #ffffff;
+}
+
+/* Scroll to top: warm gold, clearly visible on light and dark sections */
+.FloatingIcons__item--scroll {
+  --bg: linear-gradient(145deg, #fff0bd 0%, #f0c25a 50%, #c58f1f 100%);
+  --glow: #e8b33c;
+  --glow-2: #a95bd6;
+  --rim: rgba(255, 248, 225, 0.9);
+  --icon: #3a0d55;
+}
+
+/* ---------- Button ---------- */
+
+.FloatingIcons__btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1.5px solid var(--rim, rgba(255, 255, 255, 0.28));
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--icon, #fff);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.5),
+    inset 0 -8px 12px rgba(40, 8, 60, 0.28),
+    0 0 0 3px rgba(58, 13, 85, 0.1),
+    0 12px 24px -6px rgba(58, 13, 85, 0.55);
+  transition:
+    transform 320ms var(--ease-out),
+    box-shadow 320ms ease;
+}
+
+/* Glass highlight */
+.FloatingIcons__btn::before {
+  position: absolute;
+  top: 3px;
+  left: 20%;
+  width: 60%;
+  height: 42%;
+  content: "";
+  border-radius: 50%;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.5),
+    rgba(255, 255, 255, 0)
+  );
+  pointer-events: none;
+}
+
+.FloatingIcons__btn:hover {
+  transform: translateY(-4px) scale(1.07);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -8px 12px rgba(40, 8, 60, 0.28),
+    0 0 0 4px rgba(232, 179, 60, 0.25),
+    0 18px 30px -8px rgba(58, 13, 85, 0.6);
+}
+
+.FloatingIcons__btn:active {
+  transform: translateY(0) scale(0.94);
+}
+
+.FloatingIcons__btn:focus-visible {
+  outline: 2px solid var(--FloatingIcons-gold);
+  outline-offset: 4px;
+}
+
+.FloatingIcons__svg {
+  position: relative;
+  width: 23px;
+  height: 23px;
+  filter: drop-shadow(0 1px 2px rgba(40, 8, 60, 0.4));
+}
+
+.FloatingIcons__svg--wa {
+  width: 27px;
+  height: 27px;
+}
+
+/* Gentle icon life */
+.FloatingIcons__btn--call .FloatingIcons__svg {
+  transform-origin: 50% 50%;
+  animation: FloatingIcons-ring 4.2s ease-in-out 2s infinite;
+}
+
+.FloatingIcons__btn--whatsapp .FloatingIcons__svg {
+  animation: FloatingIcons-breathe 3.2s ease-in-out infinite;
+}
+
+/* ---------- Scroll-to-top ---------- */
+
+.FloatingIcons__item--scroll {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, 14px, 0) scale(0.85);
+  transition:
+    opacity 380ms ease,
+    transform 480ms var(--ease-out),
+    visibility 0s linear 480ms;
+  animation: none;
+}
+
+.FloatingIcons__item--scroll.FloatingIcons__item--visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition-delay: 0s;
+}
+
+.FloatingIcons__item--scroll::before {
+  opacity: 0.7;
+}
+
+.FloatingIcons__btn--scroll {
+  border-color: rgba(255, 248, 225, 0.9);
+  color: var(--FloatingIcons-purple-deep);
+}
+
+.FloatingIcons__btn--scroll .FloatingIcons__svg {
+  filter: none;
+}
+
+.FloatingIcons__btn--scroll::before {
+  opacity: 0.6;
+}
+
+.FloatingIcons__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.FloatingIcons__ring circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.FloatingIcons__ring-track {
+  stroke: rgba(58, 13, 85, 0.2);
+}
+
+.FloatingIcons__ring-bar {
+  stroke: var(--FloatingIcons-purple-deep);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 120ms linear;
+}
+
+/* =========================================
+   KEYFRAMES
+========================================= */
+
+@keyframes FloatingIcons-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes FloatingIcons-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes FloatingIcons-ripple {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+@keyframes FloatingIcons-ring {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+  66% {
+    transform: rotate(-14deg);
+  }
+  72% {
+    transform: rotate(12deg);
+  }
+  78% {
+    transform: rotate(-9deg);
+  }
+  84% {
+    transform: rotate(6deg);
+  }
+  90% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes FloatingIcons-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.09);
+  }
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+  .FloatingIcons {
+    --size: 48px;
+    right: 18px;
+    bottom: 18px;
+    gap: 14px;
+  }
+
+  .FloatingIcons__svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .FloatingIcons__svg--wa {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .FloatingIcons__item,
+  .FloatingIcons__item::before,
+  .FloatingIcons__item::after,
+  .FloatingIcons__svg {
+    animation: none !important;
+  }
+
+  .FloatingIcons__item::after {
+    display: none;
+  }
+
+  .FloatingIcons__btn,
+  .FloatingIcons__item--scroll {
+    transition-duration: 0.01ms !important;
+  }
+}

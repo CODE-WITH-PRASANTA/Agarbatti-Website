@@ -1,0 +1,733 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap');
+
+.AccountMain {
+  --AccountMain-purple-deep: #3a0d55;
+  --AccountMain-purple: #5b1a7a;
+  --AccountMain-purple-soft: #efe3f8;
+  --AccountMain-purple-line: #e6d4f2;
+  --AccountMain-gold: #e8b33c;
+  --AccountMain-gold-soft: #f8e08e;
+  --AccountMain-cream: #fff8ef;
+  --AccountMain-white: #ffffff;
+  --AccountMain-ink: #4a3a55;
+  --AccountMain-muted: #8a7a96;
+  --AccountMain-rose: #d6336c;
+  --AccountMain-rose-soft: #fde3e8;
+  --AccountMain-green: #2f8f5b;
+
+  position: relative;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: clamp(24px, 5vw, 64px) clamp(14px, 4vw, 32px) clamp(40px, 6vw, 80px);
+  background:
+    radial-gradient(circle at 0% 0%, rgba(248, 224, 142, 0.35), transparent 40%),
+    radial-gradient(circle at 100% 100%, rgba(239, 227, 248, 0.95), transparent 45%),
+    var(--AccountMain-cream);
+  font-family: 'Nunito Sans', 'Segoe UI', Arial, sans-serif;
+  color: var(--AccountMain-ink);
+  overflow: hidden;
+}
+
+.AccountMain *,
+.AccountMain *::before,
+.AccountMain *::after {
+  box-sizing: border-box;
+}
+
+.AccountMain button,
+.AccountMain input,
+.AccountMain textarea {
+  font-family: inherit;
+}
+
+.AccountMain__container {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+/* ---------- Breadcrumb ---------- */
+.AccountMain__breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 clamp(16px, 3vw, 26px);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--AccountMain-purple);
+}
+
+.AccountMain__breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.AccountMain__breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.AccountMain__crumbSep {
+  color: var(--AccountMain-gold);
+}
+
+/* ---------- Auth layout ---------- */
+.AccountMain__auth {
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  background: var(--AccountMain-white);
+  border: 1px solid var(--AccountMain-purple-line);
+  border-radius: 28px;
+  box-shadow: 0 24px 60px rgba(58, 13, 85, 0.14);
+  overflow: hidden;
+}
+
+/* Brand panel */
+.AccountMain__brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  padding: clamp(28px, 5vw, 56px);
+  color: #fff;
+  background: linear-gradient(160deg, var(--AccountMain-purple-deep) 0%, var(--AccountMain-purple) 100%);
+  overflow: hidden;
+}
+
+.AccountMain__brand::before,
+.AccountMain__brand::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(232, 179, 60, 0.35);
+  pointer-events: none;
+}
+
+.AccountMain__brand::before {
+  width: 320px;
+  height: 320px;
+  right: -140px;
+  top: -120px;
+}
+
+.AccountMain__brand::after {
+  width: 220px;
+  height: 220px;
+  left: -90px;
+  bottom: -80px;
+}
+
+.AccountMain__brandLotus {
+  display: inline-flex;
+  color: var(--AccountMain-gold);
+}
+
+.AccountMain__brandTitle {
+  position: relative;
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(2rem, 4.2vw, 2.9rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.AccountMain__brandText {
+  position: relative;
+  margin: 0;
+  max-width: 380px;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.AccountMain__perks {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.AccountMain__perk {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.97rem;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.AccountMain__perkIcon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(232, 179, 60, 0.18);
+  border: 1px solid rgba(232, 179, 60, 0.6);
+  color: var(--AccountMain-gold-soft);
+}
+
+/* Form panel */
+.AccountMain__panel {
+  padding: clamp(24px, 4.5vw, 52px);
+  background: linear-gradient(180deg, #fff 0%, var(--AccountMain-cream) 100%);
+}
+
+.AccountMain__tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 6px;
+  margin-bottom: clamp(20px, 3vw, 30px);
+  background: var(--AccountMain-purple-soft);
+  border-radius: 999px;
+}
+
+.AccountMain__tab {
+  padding: 12px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--AccountMain-purple);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.AccountMain__tab--active {
+  background: var(--AccountMain-purple-deep);
+  color: var(--AccountMain-gold-soft);
+  box-shadow: 0 6px 14px rgba(58, 13, 85, 0.28);
+}
+
+.AccountMain__heading {
+  margin: 0 0 6px;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.7rem, 3.4vw, 2.2rem);
+  font-weight: 700;
+  color: var(--AccountMain-purple-deep);
+}
+
+.AccountMain__subheading {
+  margin: 0 0 clamp(18px, 3vw, 26px);
+  font-size: 0.97rem;
+  line-height: 1.6;
+  color: var(--AccountMain-muted);
+}
+
+/* ---------- Form ---------- */
+.AccountMain__form {
+  display: grid;
+  gap: 16px;
+}
+
+.AccountMain__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.AccountMain__field {
+  min-width: 0;
+}
+
+.AccountMain__label {
+  display: block;
+  margin-bottom: 6px;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--AccountMain-purple);
+}
+
+.AccountMain__inputWrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  background: #fff;
+  border: 1.5px solid var(--AccountMain-purple-line);
+  border-radius: 14px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.AccountMain__inputWrap:focus-within {
+  border-color: var(--AccountMain-gold);
+  box-shadow: 0 0 0 4px rgba(232, 179, 60, 0.22);
+}
+
+.AccountMain__inputWrap--error {
+  border-color: var(--AccountMain-rose);
+  background: #fff9fb;
+}
+
+.AccountMain__inputIcon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--AccountMain-purple);
+  opacity: 0.8;
+}
+
+.AccountMain__input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 1rem;
+  color: var(--AccountMain-purple-deep);
+}
+
+.AccountMain__input::placeholder {
+  color: #b5a6c0;
+}
+
+.AccountMain__textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+
+.AccountMain__eye {
+  display: inline-flex;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--AccountMain-purple);
+  cursor: pointer;
+}
+
+.AccountMain__eye:hover {
+  background: var(--AccountMain-purple-soft);
+}
+
+.AccountMain__error {
+  margin: 6px 2px 0;
+  font-size: 0.85rem;
+  color: var(--AccountMain-rose);
+}
+
+.AccountMain__options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.93rem;
+}
+
+.AccountMain__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--AccountMain-ink);
+}
+
+.AccountMain__check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--AccountMain-purple);
+}
+
+.AccountMain__linkBtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  font-weight: 700;
+  color: var(--AccountMain-purple);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.AccountMain__linkBtn:hover {
+  color: var(--AccountMain-purple-deep);
+}
+
+/* ---------- Buttons ---------- */
+.AccountMain__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 15px 22px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.AccountMain__btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.AccountMain__btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.AccountMain__btn--primary {
+  background: linear-gradient(135deg, var(--AccountMain-purple-deep), var(--AccountMain-purple));
+  color: #fff;
+  box-shadow: 0 10px 22px rgba(58, 13, 85, 0.3);
+}
+
+.AccountMain__btn--gold {
+  background: linear-gradient(135deg, var(--AccountMain-gold-soft), #f4d36a);
+  color: var(--AccountMain-purple-deep);
+}
+
+.AccountMain__btn--outline {
+  background: #fff;
+  border-color: var(--AccountMain-purple);
+  color: var(--AccountMain-purple);
+}
+
+.AccountMain__btn--auto {
+  width: auto;
+}
+
+.AccountMain__switch {
+  margin: 20px 0 0;
+  text-align: center;
+  font-size: 0.95rem;
+  color: var(--AccountMain-muted);
+}
+
+.AccountMain__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  color: var(--AccountMain-muted);
+}
+
+.AccountMain__divider::before,
+.AccountMain__divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--AccountMain-purple-line);
+}
+
+.AccountMain__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #e8f6ee;
+  border: 1px solid #bfe3cd;
+  color: #1f6b42;
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+.AccountMain__spinner {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: AccountMain-spin 0.7s linear infinite;
+}
+
+@keyframes AccountMain-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Dashboard ---------- */
+.AccountMain__dashboard {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: clamp(16px, 3vw, 28px);
+  align-items: start;
+}
+
+.AccountMain__sidebar {
+  background: var(--AccountMain-white);
+  border: 1px solid var(--AccountMain-purple-line);
+  border-radius: 24px;
+  box-shadow: 0 14px 34px rgba(58, 13, 85, 0.1);
+  overflow: hidden;
+}
+
+.AccountMain__profileCard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--AccountMain-purple-deep), var(--AccountMain-purple));
+  border-bottom: 3px solid var(--AccountMain-gold);
+}
+
+.AccountMain__avatar {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: var(--AccountMain-gold-soft);
+  color: var(--AccountMain-purple-deep);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.7rem;
+  font-weight: 700;
+}
+
+.AccountMain__profileText {
+  min-width: 0;
+}
+
+.AccountMain__profileName {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.AccountMain__profileEmail {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.AccountMain__nav {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+}
+
+.AccountMain__navBtn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--AccountMain-purple);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.AccountMain__navBtn:hover {
+  background: var(--AccountMain-purple-soft);
+}
+
+.AccountMain__navBtn--active {
+  background: var(--AccountMain-purple-soft);
+  box-shadow: inset 3px 0 0 var(--AccountMain-gold);
+}
+
+.AccountMain__navBtn--logout {
+  color: var(--AccountMain-rose);
+}
+
+.AccountMain__navBtn--logout:hover {
+  background: var(--AccountMain-rose-soft);
+}
+
+.AccountMain__content {
+  padding: clamp(20px, 3.5vw, 36px);
+  background: linear-gradient(180deg, #fff 0%, var(--AccountMain-cream) 100%);
+  border: 1px solid var(--AccountMain-purple-line);
+  border-radius: 24px;
+  box-shadow: 0 14px 34px rgba(58, 13, 85, 0.08);
+}
+
+.AccountMain__empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: clamp(20px, 4vw, 40px) 10px;
+  text-align: center;
+}
+
+.AccountMain__emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--AccountMain-purple-soft);
+  border: 2px solid var(--AccountMain-gold);
+  color: var(--AccountMain-purple);
+}
+
+.AccountMain__emptyTitle {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--AccountMain-purple-deep);
+}
+
+.AccountMain__emptyText {
+  margin: 0 0 6px;
+  max-width: 360px;
+  color: var(--AccountMain-muted);
+  line-height: 1.6;
+}
+
+.AccountMain__quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.AccountMain__quickCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--AccountMain-purple-line);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--AccountMain-purple);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.AccountMain__quickCard:hover {
+  border-color: var(--AccountMain-gold);
+}
+
+/* ---------- Decorative ---------- */
+.AccountMain__petal {
+  position: absolute;
+  z-index: 0;
+  border-radius: 50% 0 50% 50%;
+  background: linear-gradient(135deg, rgba(232, 179, 60, 0.2), rgba(91, 26, 122, 0.1));
+  pointer-events: none;
+}
+
+.AccountMain__petal--one {
+  width: 260px;
+  height: 260px;
+  right: -90px;
+  top: 80px;
+  transform: rotate(25deg);
+}
+
+.AccountMain__petal--two {
+  width: 200px;
+  height: 200px;
+  left: -80px;
+  bottom: 40px;
+  transform: rotate(-30deg);
+}
+
+/* ---------- Focus ---------- */
+.AccountMain__tab:focus-visible,
+.AccountMain__navBtn:focus-visible,
+.AccountMain__btn:focus-visible,
+.AccountMain__linkBtn:focus-visible,
+.AccountMain__eye:focus-visible,
+.AccountMain__quickCard:focus-visible {
+  outline: 3px solid var(--AccountMain-gold);
+  outline-offset: 2px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 960px) {
+  .AccountMain__auth {
+    grid-template-columns: 1fr;
+  }
+
+  .AccountMain__brand {
+    padding: 28px 24px;
+    gap: 14px;
+  }
+
+  .AccountMain__perks {
+    display: none;
+  }
+
+  .AccountMain__dashboard {
+    grid-template-columns: 1fr;
+  }
+
+  .AccountMain__nav {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .AccountMain__navBtn--logout {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 575px) {
+  .AccountMain__row {
+    grid-template-columns: 1fr;
+  }
+
+  .AccountMain__auth {
+    border-radius: 20px;
+  }
+
+  .AccountMain__tab {
+    font-size: 1.1rem;
+  }
+
+  .AccountMain__nav {
+    grid-template-columns: 1fr;
+  }
+
+  .AccountMain__options {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .AccountMain__btn--auto {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .AccountMain__btn,
+  .AccountMain__tab,
+  .AccountMain__inputWrap {
+    transition: none;
+  }
+
+  .AccountMain__spinner {
+    animation-duration: 1.6s;
+  }
+}

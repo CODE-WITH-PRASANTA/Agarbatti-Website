@@ -1,6 +1,7 @@
 
 import React from "react";
 import Breadcrumb from "../../Components/Breadcrumb/Breadcrumb";
+import AccountMain from "../../Components/AccountMain/AccountMain";
 
 const Account = () => {
   return (
@@ -11,7 +12,7 @@ const Account = () => {
       />
 
       <section className="account-page">
-        {/* Add your Account page content here */}
+        <AccountMain/>
       </section>
     </>
   );

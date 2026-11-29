@@ -1,0 +1,356 @@
+/* =========================================
+   PAGE LOADER — DEVGURU AGARBATTI
+   Smooth premium purple & gold intro (2s)
+========================================= */
+
+.PageLoader {
+  --PageLoader-purple-deep: #3a0d55;
+  --PageLoader-purple: #5b1a7a;
+  --PageLoader-purple-light: #8a3bb5;
+  --PageLoader-gold: #e8b33c;
+  --PageLoader-gold-soft: #f8e08e;
+  --PageLoader-cream: #fff8ef;
+  --PageLoader-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --PageLoader-smooth: cubic-bezier(0.65, 0, 0.35, 1);
+
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 50%,
+    #ffffff 0%,
+    var(--PageLoader-cream) 55%,
+    #f6e9fb 100%
+  );
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 600ms var(--PageLoader-smooth),
+    transform 600ms var(--PageLoader-smooth),
+    visibility 0s linear 600ms;
+}
+
+.PageLoader *,
+.PageLoader *::before,
+.PageLoader *::after {
+  box-sizing: border-box;
+}
+
+/* Smooth exit: fade out with a soft zoom */
+.PageLoader--exit {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+/* Visually hidden text for screen readers */
+.PageLoader__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Background glow ---------- */
+
+.PageLoader__glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(120vw, 760px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(138, 59, 181, 0.2) 0%,
+    rgba(232, 179, 60, 0.13) 38%,
+    transparent 68%
+  );
+  transform: translate(-50%, -50%) scale(0.7);
+  opacity: 0;
+  animation: PageLoader-glow 2s var(--PageLoader-ease) forwards;
+  pointer-events: none;
+}
+
+/* ---------- Stage ---------- */
+
+.PageLoader__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(210px, 62vw, 270px);
+  aspect-ratio: 1;
+}
+
+/* Spinning gold ring (constant, smooth speed) */
+.PageLoader__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0%,
+    var(--PageLoader-gold) 22%,
+    var(--PageLoader-gold-soft) 34%,
+    var(--PageLoader-purple-light) 55%,
+    transparent 75%
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  opacity: 0;
+  animation:
+    PageLoader-fade-in 700ms ease 150ms forwards,
+    PageLoader-spin 2.4s linear infinite;
+}
+
+/* Counter-rotating dashed ring */
+.PageLoader__ringInner {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(91, 26, 122, 0.35);
+  opacity: 0;
+  animation:
+    PageLoader-fade-in 700ms ease 300ms forwards,
+    PageLoader-spin-reverse 8s linear infinite;
+}
+
+/* Slow ripples from the logo */
+.PageLoader__ripple {
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  border: 2px solid var(--PageLoader-gold);
+  opacity: 0;
+  animation: PageLoader-ripple 1.8s ease-out infinite;
+  animation-delay: 0.5s;
+}
+
+.PageLoader__ripple--two {
+  border-color: var(--PageLoader-purple-light);
+  animation-delay: 1.3s;
+}
+
+/* Soft sparks drifting outward */
+.PageLoader__sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.PageLoader__spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50% 0 50% 50%;
+  background: linear-gradient(135deg, var(--PageLoader-gold-soft), var(--PageLoader-gold));
+  box-shadow: 0 0 8px rgba(232, 179, 60, 0.8);
+  opacity: 0;
+  animation: PageLoader-spark 1.8s ease-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.PageLoader__spark:nth-child(3n) {
+  background: linear-gradient(135deg, #c38be6, var(--PageLoader-purple-light));
+  box-shadow: 0 0 8px rgba(138, 59, 181, 0.6);
+}
+
+/* ---------- Logo medallion ---------- */
+
+.PageLoader__logoWrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #ffffff;
+  border: 2px solid var(--PageLoader-gold);
+  box-shadow:
+    0 0 0 6px rgba(232, 179, 60, 0.16),
+    0 18px 40px -10px rgba(58, 13, 85, 0.4);
+  transform: scale(0.6);
+  opacity: 0;
+  animation:
+    PageLoader-pop 900ms var(--PageLoader-ease) 100ms forwards,
+    PageLoader-float 2.4s ease-in-out 1s infinite;
+}
+
+.PageLoader__logo {
+  width: 92%;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Single light sweep across the logo */
+.PageLoader__logoWrap::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: -60%;
+  width: 40%;
+  height: 140%;
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.8) 50%,
+    transparent 100%
+  );
+  transform: skewX(-18deg);
+  animation: PageLoader-shine 1100ms var(--PageLoader-smooth) 700ms 1 forwards;
+  pointer-events: none;
+}
+
+/* =========================================
+   KEYFRAMES
+========================================= */
+
+@keyframes PageLoader-glow {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+}
+
+@keyframes PageLoader-fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes PageLoader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes PageLoader-spin-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes PageLoader-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes PageLoader-float {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.02);
+  }
+}
+
+@keyframes PageLoader-ripple {
+  0% {
+    opacity: 0.5;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes PageLoader-spark {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--angle, 0deg)) translateY(-70px) scale(0.5);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle, 0deg)) translateY(-130px) scale(1);
+  }
+}
+
+@keyframes PageLoader-shine {
+  from {
+    left: -60%;
+  }
+  to {
+    left: 130%;
+  }
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-height: 520px) {
+  .PageLoader__stage {
+    width: 170px;
+  }
+}
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .PageLoader__glow,
+  .PageLoader__ring,
+  .PageLoader__ringInner,
+  .PageLoader__ripple,
+  .PageLoader__spark,
+  .PageLoader__logoWrap,
+  .PageLoader__logoWrap::after {
+    animation: none !important;
+  }
+
+  .PageLoader__glow {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+
+  .PageLoader__logoWrap,
+  .PageLoader__ring {
+    opacity: 1;
+    transform: none;
+  }
+
+  .PageLoader__spark,
+  .PageLoader__ripple,
+  .PageLoader__ringInner {
+    display: none;
+  }
+}

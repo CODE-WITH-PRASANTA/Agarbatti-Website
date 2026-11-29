@@ -1,4 +1,3 @@
-
 @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap');
 
 .breadcrumb {
@@ -10,7 +9,7 @@
 
   position: relative;
   width: 100%;
-  min-height: clamp(230px, 30vw, 360px);
+  min-height: clamp(170px, 22vw, 240px);
 
   display: flex;
   align-items: center;
@@ -33,13 +32,13 @@
   background-position: center;
   background-repeat: no-repeat;
 
-  transform: scale(1.08);
+  transform: scale(1.06);
   animation: breadcrumbZoom 18s ease-in-out infinite alternate;
 }
 
 @keyframes breadcrumbZoom {
   from {
-    transform: scale(1.08);
+    transform: scale(1.06);
   }
 
   to {
@@ -56,13 +55,13 @@
   background:
     radial-gradient(
       ellipse at center,
-      rgba(52, 8, 74, 0.48),
+      rgba(52, 8, 74, 0.45),
       rgba(31, 6, 48, 0.9)
     ),
     linear-gradient(
       180deg,
-      rgba(31, 6, 48, 0.5),
-      rgba(52, 8, 74, 0.8)
+      rgba(31, 6, 48, 0.48),
+      rgba(52, 8, 74, 0.82)
     );
 }
 
@@ -77,8 +76,8 @@
     transparent 1px
   );
 
-  background-size: 26px 26px;
-  opacity: 0.45;
+  background-size: 24px 24px;
+  opacity: 0.42;
 
   mask-image: radial-gradient(
     ellipse at center,
@@ -125,7 +124,7 @@
   width: 100%;
   max-width: 1100px;
 
-  padding: clamp(36px, 5vw, 64px) 20px;
+  padding: clamp(22px, 3.5vw, 38px) 20px;
 
   display: flex;
   flex-direction: column;
@@ -137,30 +136,30 @@
 /* Entrance Animation */
 .breadcrumb__inner > * {
   opacity: 0;
-  transform: translateY(20px);
+  transform: translateY(14px);
 
-  animation: breadcrumbRise 0.9s
+  animation: breadcrumbRise 0.8s
     cubic-bezier(0.22, 0.8, 0.3, 1) forwards;
 }
 
 .breadcrumb__inner > *:nth-child(1) {
-  animation-delay: 0.1s;
+  animation-delay: 0.08s;
 }
 
 .breadcrumb__inner > *:nth-child(2) {
-  animation-delay: 0.25s;
+  animation-delay: 0.18s;
 }
 
 .breadcrumb__inner > *:nth-child(3) {
-  animation-delay: 0.4s;
+  animation-delay: 0.28s;
 }
 
 .breadcrumb__inner > *:nth-child(4) {
-  animation-delay: 0.5s;
+  animation-delay: 0.36s;
 }
 
 .breadcrumb__inner > *:nth-child(5) {
-  animation-delay: 0.6s;
+  animation-delay: 0.44s;
 }
 
 @keyframes breadcrumbRise {
@@ -173,11 +172,11 @@
 /* Eyebrow */
 .breadcrumb__eyebrow {
   font-family: "Cinzel", serif;
-  font-size: clamp(11px, 1vw, 13px);
+  font-size: clamp(10px, 0.95vw, 12px);
 
   font-weight: 500;
-  letter-spacing: 0.42em;
-  padding-left: 0.42em;
+  letter-spacing: 0.38em;
+  padding-left: 0.38em;
 
   text-transform: uppercase;
   color: var(--gold-light);
@@ -185,29 +184,29 @@
 
 /* Page Title */
 .breadcrumb__title {
-  margin: 12px 0 0;
+  margin: 6px 0 0;
 
   font-family: "Cormorant Garamond", serif;
   font-style: italic;
   font-weight: 600;
 
-  font-size: clamp(36px, 6vw, 76px);
+  font-size: clamp(28px, 4.5vw, 52px);
   line-height: 1.08;
 
   color: var(--cream);
 
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
 }
 
 /* Divider */
 .breadcrumb__divider {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 
-  width: min(260px, 70%);
+  width: min(210px, 60%);
 
-  margin: clamp(14px, 2vw, 22px) 0;
+  margin: clamp(8px, 1.3vw, 14px) 0;
 }
 
 .breadcrumb__divider-line {
@@ -223,32 +222,33 @@
 }
 
 .breadcrumb__divider-diamond {
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
 
   background: var(--gold);
 
   transform: rotate(45deg);
 
-  box-shadow: 0 0 12px rgba(224, 169, 40, 0.8);
+  box-shadow: 0 0 10px rgba(224, 169, 40, 0.8);
 }
 
 /* Subtitle */
 .breadcrumb__subtitle {
-  margin: 0 0 20px;
+  margin: 0 0 12px;
 
-  max-width: 560px;
+  max-width: 540px;
 
   font-family: "Cormorant Garamond", serif;
-  font-size: clamp(17px, 1.7vw, 22px);
+  font-size: clamp(15px, 1.4vw, 19px);
 
-  line-height: 1.5;
+  line-height: 1.4;
   color: rgba(255, 250, 240, 0.88);
 }
 
 /* Breadcrumb Navigation */
 .breadcrumb__nav {
   max-width: 100%;
+  margin-top: 2px;
 }
 
 .breadcrumb__list {
@@ -261,7 +261,7 @@
   gap: 4px 2px;
 
   margin: 0;
-  padding: 9px 22px;
+  padding: 6px 16px;
 
   list-style: none;
 
@@ -270,10 +270,10 @@
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 
-  border: 1px solid rgba(224, 169, 40, 0.6);
+  border: 1px solid rgba(224, 169, 40, 0.55);
   border-radius: 50px;
 
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
 /* Individual Items */
@@ -287,15 +287,15 @@
 .breadcrumb__link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 
-  padding: 6px 8px;
+  padding: 4px 8px;
 
   font-family: "Cinzel", serif;
-  font-size: clamp(11px, 1vw, 13px);
+  font-size: clamp(10px, 0.9vw, 12px);
 
   font-weight: 500;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
 
   text-transform: uppercase;
   text-decoration: none;
@@ -313,7 +313,7 @@
 
 /* Home Icon */
 .breadcrumb__home {
-  font-size: 15px;
+  font-size: 13px;
   color: var(--gold);
   flex-shrink: 0;
 }
@@ -322,21 +322,21 @@
 .breadcrumb__sep {
   flex-shrink: 0;
 
-  margin: 0 4px;
+  margin: 0 3px;
 
-  font-size: 15px;
+  font-size: 13px;
   color: var(--gold);
 }
 
 /* Current Page */
 .breadcrumb__current {
-  padding: 6px 12px;
+  padding: 4px 11px;
 
   font-family: "Cinzel", serif;
-  font-size: clamp(11px, 1vw, 13px);
+  font-size: clamp(10px, 0.9vw, 12px);
 
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
 
   text-transform: uppercase;
 
@@ -360,54 +360,54 @@
 /* Tablet */
 @media (max-width: 900px) {
   .breadcrumb {
-    min-height: clamp(210px, 38vw, 300px);
+    min-height: clamp(165px, 28vw, 220px);
   }
 }
 
 /* Mobile */
 @media (max-width: 600px) {
   .breadcrumb {
-    min-height: 220px;
+    min-height: 175px;
   }
 
   .breadcrumb__inner {
-    padding: 35px 14px;
+    padding: 24px 14px;
   }
 
   .breadcrumb__eyebrow {
-    letter-spacing: 0.3em;
-    padding-left: 0.3em;
+    letter-spacing: 0.28em;
+    padding-left: 0.28em;
   }
 
   .breadcrumb__title {
-    font-size: clamp(34px, 9vw, 48px);
+    font-size: clamp(26px, 7.5vw, 38px);
   }
 
   .breadcrumb__list {
-    padding: 7px 12px;
-    gap: 3px 0;
+    padding: 5px 10px;
+    gap: 2px 0;
   }
 
   .breadcrumb__link {
     letter-spacing: 0.08em;
-    padding: 5px 6px;
+    padding: 4px 6px;
   }
 
   .breadcrumb__current {
     letter-spacing: 0.08em;
-    padding: 5px 9px;
+    padding: 4px 8px;
   }
 
   .breadcrumb__sep {
     margin: 0 2px;
-    font-size: 13px;
+    font-size: 12px;
   }
 }
 
 /* Small Phones */
 @media (max-width: 380px) {
   .breadcrumb__title {
-    font-size: 32px;
+    font-size: 25px;
   }
 
   .breadcrumb__link span {

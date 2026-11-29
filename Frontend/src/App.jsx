@@ -1,5 +1,5 @@
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -20,7 +20,10 @@ import Cart from "./Pages/Cart/Cart.jsx";
 import PrivacyPolicy from "./Pages/PrivacyPolicy/PrivacyPolicy.jsx";
 import TermCondition from "./Pages/TermCondition/TermCondition.jsx";
 
-// Scroll to top component
+import FloatingIcons from "./Components/FloatingIcons/FloatingIcons.jsx";
+import PageLoader from "./Components/PageLoader/PageLoader.jsx";
+
+// Scroll to top
 const ScrollToTop = () => {
   const { pathname } = useLocation();
 
@@ -35,38 +38,54 @@ const ScrollToTop = () => {
   return null;
 };
 
+// Show loader only on initial page load / refresh
+const InitialPageLoader = () => {
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!loading) return null;
+
+  return <PageLoader />;
+};
+
 const App = () => {
   return (
     <BrowserRouter>
       <ScrollToTop />
 
+      <InitialPageLoader />
+
       <Topbar />
       <Navbar />
 
       <Routes>
-        {/* Home Page */}
         <Route path="/" element={<Home />} />
-
-        {/* About Page */}
         <Route path="/about" element={<About />} />
-
-        {/* FAQ Page */}
         <Route path="/faq" element={<Faq />} />
-
-        {/* Contact Page */}
         <Route path="/contact" element={<Contact />} />
-
-        {/* Account Page */}
         <Route path="/account" element={<Account />} />
-
-        {/* Cart Page */}
         <Route path="/cart" element={<Cart />} />
-        
-        <Route path="/privacy-policy" element={<PrivacyPolicy/>} />
-        <Route path="/terms-and-conditions" element={<TermCondition/>} />
+
+        <Route
+          path="/privacy-policy"
+          element={<PrivacyPolicy />}
+        />
+
+        <Route
+          path="/terms-and-conditions"
+          element={<TermCondition />}
+        />
       </Routes>
 
       <Footer />
+      <FloatingIcons />
     </BrowserRouter>
   );
 };

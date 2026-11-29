@@ -1,4 +1,3 @@
-
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FiHome, FiChevronRight } from "react-icons/fi";
@@ -72,7 +71,6 @@ const Breadcrumb = ({
 
       {/* Main Content */}
       <div className="breadcrumb__inner">
-
         <span className="breadcrumb__eyebrow">
           Devguru Agarbatti
         </span>
@@ -104,7 +102,6 @@ const Breadcrumb = ({
           aria-label="Breadcrumb"
         >
           <ol className="breadcrumb__list">
-
             {trail.map((item, index) => {
               const isLast = index === trail.length - 1;
 
@@ -131,7 +128,6 @@ const Breadcrumb = ({
                           aria-hidden="true"
                         />
                       )}
-
                       <span>{item.label}</span>
                     </Link>
                   )}
@@ -145,10 +141,8 @@ const Breadcrumb = ({
                 </li>
               );
             })}
-
           </ol>
         </nav>
-
       </div>
     </section>
   );
