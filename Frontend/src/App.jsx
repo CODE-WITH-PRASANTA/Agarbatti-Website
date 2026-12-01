@@ -22,6 +22,8 @@ import TermCondition from "./Pages/TermCondition/TermCondition.jsx";
 
 import FloatingIcons from "./Components/FloatingIcons/FloatingIcons.jsx";
 import PageLoader from "./Components/PageLoader/PageLoader.jsx";
+import Products from "./Pages/Products/Products.jsx";
+import ProductDetails from "./Pages/ProductDetails/ProductDetails.jsx";
 
 // Scroll to top
 const ScrollToTop = () => {
@@ -72,6 +74,8 @@ const App = () => {
         <Route path="/contact" element={<Contact />} />
         <Route path="/account" element={<Account />} />
         <Route path="/cart" element={<Cart />} />
+        <Route path="/product" element={<Products/>} />
+        <Route path="/product-details" element={<ProductDetails/>} />
 
         <Route
           path="/privacy-policy"

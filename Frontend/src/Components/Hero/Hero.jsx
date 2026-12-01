@@ -4,55 +4,20 @@ import { FiChevronLeft, FiChevronRight } from 'react-icons/fi'
 import './Hero.css'
 
 import home1 from '../../assets/Home-1.png'
-import home2 from '../../assets/WhatsApp Image 2026-11-27 at 12.05.02.jpeg'
-import home3 from '../../assets/WhatsApp Image 2026-11-27 at 12.05.06.jpeg'
-import home4 from '../../assets/WhatsApp Image 2026-11-27 at 12.05.09.jpeg'
-import home5 from '../../assets/WhatsApp Image 2026-11-27 at 12.05.15.jpeg'
+import home2 from '../../assets/Product-1.jpeg'
+import home3 from '../../assets/Product-2.jpeg'
+import home4 from '../../assets/Product-3.jpeg'
+import home5 from '../../assets/Product-4.jpeg'
 
-const HOLD = 3000 // time each slide stays (ms)
-const SPEED = 2100 // slide animation time (ms)
+const HOLD = 2000 // time each slide stays (ms)
+const SPEED = 1400 // slide animation time (ms)
 
 const slides = [
-  {
-    image: home1,
-    tag: 'Black Friday Sale',
-    highlight: '15% OFF SITEWIDE',
-    subtitle: ['Pure Fragrance', 'Divine Peace'],
-    button: 'Shop Now',
-    link: '/product',
-  },
-  {
-    image: home2,
-    tag: 'Handcrafted with Devotion',
-    highlight: 'PURE NATURAL INCENSE',
-    subtitle: ['Chandan', 'Gulab', 'Loban'],
-    button: 'Explore Collection',
-    link: '/product',
-  },
-  {
-    image: home3,
-    tag: 'Light a Stick',
-    highlight: 'TAKE A MOMENT',
-    subtitle: ['Calm', 'Prayer', 'Serenity'],
-    button: 'Discover More',
-    link: '/about',
-  },
-  {
-    image: home4,
-    tag: 'Fragrance for Every Prayer',
-    highlight: 'PREMIUM AGARBATTI & DHOOP',
-    subtitle: ['Daily Puja', 'Festivals', 'Meditation'],
-    button: 'View Products',
-    link: '/product',
-  },
-  {
-    image: home5,
-    tag: 'The Gift of Serenity',
-    highlight: 'FESTIVE GIFT PACKS',
-    subtitle: ['Tradition', 'Purity', 'Blessings'],
-    button: 'Order Now',
-    link: '/product',
-  },
+  { image: home1, alt: 'Devguru Agarbatti Black Friday Sale - 15% off sitewide', link: '/product' },
+  { image: home2, alt: 'Devguru Agarbatti pure natural incense', link: '/product' },
+  { image: home3, alt: 'Devguru Agarbatti - light a stick, take a moment', link: '/about' },
+  { image: home4, alt: 'Devguru Premium Agarbatti and Dhoop', link: '/product' },
+  { image: home5, alt: 'Devguru festive gift packs', link: '/product' },
 ]
 
 const Hero = () => {
@@ -63,7 +28,7 @@ const Hero = () => {
   const [animate, setAnimate] = useState(true)
   const [paused, setPaused] = useState(false)
 
-  // auto slide
+  // auto slide (right to left)
   useEffect(() => {
     if (paused || index >= total) return
     const timer = setTimeout(() => setIndex((i) => i + 1), HOLD)
@@ -117,7 +82,9 @@ const Hero = () => {
         className="hero__track"
         style={{
           transform: `translateX(-${index * 100}%)`,
-          transition: animate ? `transform ${SPEED}ms cubic-bezier(0.65, 0, 0.25, 1)` : 'none',
+          transition: animate
+            ? `transform ${SPEED}ms cubic-bezier(0.77, 0, 0.175, 1)`
+            : 'none',
         }}
       >
         {extended.map((slide, i) => (
@@ -126,55 +93,20 @@ const Hero = () => {
             key={i}
             aria-hidden={i % total !== active}
           >
-            <div
-              className="hero__bg"
-              style={{ backgroundImage: `url(${slide.image})` }}
-            />
-            <div className="hero__overlay" />
-            <div className="hero__vignette" />
-
-            <div className="hero__inner">
-              <div className="hero__content">
-                {/* Brand name */}
-                <div className="hero__brand">
-                  <svg
-                    className="hero__brand-lotus"
-                    viewBox="0 0 64 40"
-                    aria-hidden="true"
-                  >
-                    <path d="M32 2c5 7 8 13 0 26-8-13-5-19 0-26z" />
-                    <path d="M18 10c6 3 10 9 11 20-9-2-14-9-11-20z" />
-                    <path d="M46 10c-6 3-10 9-11 20 9-2 14-9 11-20z" />
-                    <path d="M6 20c7 0 14 4 20 13-10 3-19 0-20-13z" />
-                    <path d="M58 20c-7 0-14 4-20 13 10 3 19 0 20-13z" />
-                  </svg>
-                  <span className="hero__brand-name">Devguru</span>
-                  <span className="hero__brand-sub">Agarbatti</span>
-                </div>
-
-                <h2 className="hero__tag">{slide.tag}</h2>
-                <h1 className="hero__highlight">{slide.highlight}</h1>
-
-                <div className="hero__divider" aria-hidden="true">
-                  <span className="hero__divider-line" />
-                  <span className="hero__divider-diamond" />
-                  <span className="hero__divider-line" />
-                </div>
-
-                <p className="hero__subtitle">
-                  {slide.subtitle.map((word, w) => (
-                    <React.Fragment key={word}>
-                      {w > 0 && <span className="hero__subtitle-bar" />}
-                      <span>{word}</span>
-                    </React.Fragment>
-                  ))}
-                </p>
-
-                <Link to={slide.link} className="hero__btn">
-                  {slide.button}
-                </Link>
-              </div>
-            </div>
+            <Link
+              to={slide.link}
+              className="hero__link"
+              tabIndex={i % total === active ? 0 : -1}
+            >
+              <img
+                className="hero__img"
+                src={slide.image}
+                alt={slide.alt}
+                draggable="false"
+                loading={i === 0 ? 'eager' : 'lazy'}
+              />
+            </Link>
+            <div className="hero__shade" aria-hidden="true" />
           </div>
         ))}
       </div>
@@ -213,11 +145,15 @@ const Hero = () => {
         ))}
       </div>
 
+      {/* Counter */}
       <div className="hero__counter" aria-hidden="true">
         <span className="hero__counter-current">0{active + 1}</span>
         <span className="hero__counter-line" />
         <span className="hero__counter-total">0{total}</span>
       </div>
+
+      {/* Gold edge accent */}
+      <span className="hero__edge" aria-hidden="true" />
     </section>
   )
 }
