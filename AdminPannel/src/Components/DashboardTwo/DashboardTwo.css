@@ -1,0 +1,601 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+/* =====================================================================
+   DashboardTwo
+   Layout reacts to the width of its own container (so it still looks
+   right next to a sidebar), not just the browser window.
+   ===================================================================== */
+
+.DashboardTwo {
+  --dt-ink: #2a1049;
+  --dt-muted: #5b5470;
+  --dt-line: #e9e6ef;
+  --dt-gold-1: #ffe29a;
+  --dt-gold-2: #f2b84b;
+  --dt-card-height: 280px;
+
+  container-type: inline-size;
+  container-name: DashboardTwo;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 20px 20px;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--dt-ink);
+}
+
+.DashboardTwo *,
+.DashboardTwo *::before,
+.DashboardTwo *::after {
+  box-sizing: border-box;
+}
+
+.DashboardTwo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 20px;
+  width: 100%;
+}
+
+/* ---------- Card ---------- */
+.DashboardTwo-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: var(--dt-card-height);
+  padding: 16px 18px 12px;
+  background: #ffffff;
+  border: 1px solid var(--dt-line);
+  border-radius: 22px;
+  box-shadow: 0 12px 30px -18px rgba(42, 16, 73, 0.28);
+}
+
+.DashboardTwo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.DashboardTwo-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: var(--dt-ink);
+}
+
+.DashboardTwo-titleIcon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.DashboardTwo-titleIcon--green {
+  background: linear-gradient(145deg, #3fb765, #138a3c);
+}
+
+.DashboardTwo-titleIcon--teal {
+  background: linear-gradient(145deg, #2fb99a, #0f7f6a);
+}
+
+/* ---------- Select ---------- */
+.DashboardTwo-select {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.DashboardTwo-selectBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--dt-ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.DashboardTwo-selectBtn:hover,
+.DashboardTwo-selectBtn:focus-visible {
+  background: #f5f2fa;
+  border-color: var(--dt-line);
+  outline: none;
+}
+
+.DashboardTwo-selectIcon {
+  font-size: 11px;
+  transition: transform 0.25s ease;
+}
+
+.DashboardTwo-selectIcon--open {
+  transform: rotate(180deg);
+}
+
+.DashboardTwo-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 100%;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid var(--dt-line);
+  border-radius: 12px;
+  box-shadow: 0 18px 36px -12px rgba(42, 16, 73, 0.3);
+}
+
+.DashboardTwo-menuItem {
+  width: 100%;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--dt-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.DashboardTwo-menuItem:hover {
+  background: #f5f2fa;
+}
+
+.DashboardTwo-menuItem--active {
+  color: #0f7a35;
+  background: #e8f6ec;
+}
+
+/* ---------- Sales chart ---------- */
+.DashboardTwo-chartWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 200px;
+  touch-action: pan-y;
+}
+
+.DashboardTwo-chartSvg {
+  display: block;
+  overflow: visible;
+}
+
+.DashboardTwo-gridLine {
+  stroke: #ece9f2;
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.DashboardTwo-axisText {
+  font-size: 12px;
+  font-weight: 600;
+  fill: #5b5470;
+}
+
+.DashboardTwo-line {
+  stroke: #1c9d4f;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: DashboardTwo-draw 1.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  filter: drop-shadow(0 4px 6px rgba(28, 157, 79, 0.25));
+}
+
+.DashboardTwo-area {
+  opacity: 0;
+  animation: DashboardTwo-fade 1s ease 0.7s forwards;
+}
+
+.DashboardTwo-guide {
+  stroke: rgba(28, 157, 79, 0.35);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.DashboardTwo-dotHalo {
+  fill: rgba(28, 157, 79, 0.2);
+}
+
+.DashboardTwo-dot {
+  fill: #1c9d4f;
+  stroke: #ffffff;
+  stroke-width: 3;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+}
+
+.DashboardTwo-tooltip {
+  position: absolute;
+  z-index: 5;
+  transform: translate(-50%, -100%);
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #0f7a35, #0a5a27);
+  box-shadow: 0 12px 22px -8px rgba(10, 90, 39, 0.55);
+  pointer-events: none;
+  transition: left 0.2s ease, top 0.2s ease;
+}
+
+.DashboardTwo-tooltipValue {
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #ffffff;
+}
+
+.DashboardTwo-tooltipArrow {
+  position: absolute;
+  bottom: -5px;
+  width: 12px;
+  height: 12px;
+  background: #0a5a27;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 2px;
+}
+
+/* ---------- Order status ---------- */
+.DashboardTwo-status {
+  container-type: inline-size;
+  container-name: DashboardTwoStatus;
+}
+
+.DashboardTwo-statusBody {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 6px 0 10px;
+}
+
+.DashboardTwo-donut {
+  position: relative;
+  flex: 0 0 auto;
+  width: clamp(112px, 42cqw, 164px);
+  aspect-ratio: 1 / 1;
+}
+
+.DashboardTwo-donutSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 10px 14px rgba(42, 16, 73, 0.12));
+}
+
+.DashboardTwo-donutSegment {
+  cursor: pointer;
+  transition:
+    stroke-dasharray 1.2s cubic-bezier(0.4, 0, 0.2, 1),
+    stroke-width 0.25s ease,
+    opacity 0.25s ease;
+}
+
+.DashboardTwo-donutCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.DashboardTwo-donutNumber {
+  font-size: clamp(22px, 8.5cqw, 30px);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--dt-ink);
+}
+
+.DashboardTwo-donutLabel {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dt-muted);
+}
+
+.DashboardTwo-legend {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-width: 190px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.DashboardTwo-legendItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 10px;
+  cursor: default;
+  transition: background 0.2s ease;
+}
+
+.DashboardTwo-legendItem--active {
+  background: #f5f2fa;
+}
+
+.DashboardTwo-legendDot {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+}
+
+.DashboardTwo-legendLabel {
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dt-ink);
+}
+
+.DashboardTwo-legendValue {
+  min-width: 26px;
+  margin-left: auto;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-align: right;
+  color: var(--dt-ink);
+}
+
+/* Narrow status card: stack donut above the legend */
+@container DashboardTwoStatus (max-width: 330px) {
+  .DashboardTwo-statusBody {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .DashboardTwo-donut {
+    width: clamp(132px, 52cqw, 170px);
+  }
+
+  .DashboardTwo-legend {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 240px;
+  }
+}
+
+/* ---------- Banner ---------- */
+.DashboardTwo-banner {
+  container-type: inline-size;
+  container-name: DashboardTwoBanner;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--dt-card-height);
+  overflow: hidden;
+  border-radius: 22px;
+  background-color: #0e3a1f;
+  background-size: cover;
+  background-position: right center;
+  background-repeat: no-repeat;
+  box-shadow: 0 18px 36px -18px rgba(10, 58, 31, 0.7);
+}
+
+.DashboardTwo-bannerShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(7, 36, 18, 0.94) 0%,
+    rgba(7, 36, 18, 0.86) 40%,
+    rgba(7, 36, 18, 0.45) 66%,
+    rgba(7, 36, 18, 0) 88%
+  );
+}
+
+.DashboardTwo-bannerContent {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 62%;
+  padding: 24px 0 24px clamp(16px, 6cqw, 28px);
+}
+
+.DashboardTwo-bannerTitle {
+  margin: 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(20px, 7cqw, 32px);
+  line-height: 1.2;
+  font-weight: 500;
+  white-space: nowrap;
+  color: #ffffff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+
+.DashboardTwo-bannerGold {
+  display: block;
+  font-weight: 700;
+  background: linear-gradient(90deg, var(--dt-gold-1), var(--dt-gold-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--dt-gold-2);
+}
+
+.DashboardTwo-bannerDivider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 230px;
+  margin: 10px 0 14px;
+}
+
+.DashboardTwo-bannerLine {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--dt-gold-2));
+}
+
+.DashboardTwo-bannerLine:last-child {
+  background: linear-gradient(90deg, var(--dt-gold-2), transparent);
+}
+
+.DashboardTwo-bannerDiamond {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  background: var(--dt-gold-2);
+  transform: rotate(45deg);
+}
+
+.DashboardTwo-bannerText {
+  margin: 0 0 18px;
+  font-size: clamp(12.5px, 3.7cqw, 16px);
+  line-height: 1.45;
+  font-weight: 500;
+  color: #f3f7f2;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+
+.DashboardTwo-bannerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px clamp(16px, 5cqw, 22px);
+  font: inherit;
+  font-size: clamp(13px, 3.6cqw, 15px);
+  font-weight: 800;
+  white-space: nowrap;
+  color: #3a2300;
+  background: linear-gradient(145deg, var(--dt-gold-1), var(--dt-gold-2));
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 10px 20px -8px rgba(242, 184, 75, 0.7);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.DashboardTwo-bannerBtn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 24px -8px rgba(242, 184, 75, 0.85);
+}
+
+.DashboardTwo-bannerBtn:focus-visible {
+  outline: 3px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 2px;
+}
+
+.DashboardTwo-bannerBtnIcon {
+  font-size: 12px;
+}
+
+/* ---------- Animation ---------- */
+@keyframes DashboardTwo-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes DashboardTwo-fade {
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- Responsive (based on available width) ---------- */
+
+/* Medium: sales takes a full row, status + banner share the next */
+@container DashboardTwo (max-width: 1020px) {
+  .DashboardTwo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .DashboardTwo-sales {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Small: everything stacked */
+@container DashboardTwo (max-width: 640px) {
+  .DashboardTwo-grid {
+    --dt-card-height: 0px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .DashboardTwo-card {
+    padding: 14px 14px 10px;
+  }
+
+  .DashboardTwo-title {
+    font-size: 17px;
+  }
+
+  .DashboardTwo-selectBtn {
+    font-size: 13px;
+  }
+
+  .DashboardTwo-chartWrap {
+    min-height: 210px;
+  }
+
+  .DashboardTwo-banner {
+    min-height: 250px;
+  }
+
+  .DashboardTwo-bannerContent {
+    width: 70%;
+  }
+}
+
+@media (max-width: 640px) {
+  .DashboardTwo {
+    padding: 0 14px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .DashboardTwo-line,
+  .DashboardTwo-area {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  .DashboardTwo-donutSegment,
+  .DashboardTwo-tooltip,
+  .DashboardTwo-bannerBtn {
+    transition: none;
+  }
+}

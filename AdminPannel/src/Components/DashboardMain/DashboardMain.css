@@ -1,0 +1,264 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+.DashboardMain {
+  --dm-ink: #1a1033;
+  --dm-muted: #3b3552;
+  --dm-radius: 22px;
+
+  width: 100%;
+  padding: 20px;
+  box-sizing: border-box;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--dm-ink);
+}
+
+.DashboardMain *,
+.DashboardMain *::before,
+.DashboardMain *::after {
+  box-sizing: border-box;
+}
+
+.DashboardMain-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+/* ---------- Card ---------- */
+.DashboardMain-card {
+  --dm-tint-1: #e6f7e6;
+  --dm-tint-2: #f3fbf1;
+  --dm-border: #cfeacb;
+  --dm-icon-1: #5ccf6b;
+  --dm-icon-2: #2f9e44;
+  --dm-glow: rgba(47, 158, 68, 0.35);
+  --dm-watermark: rgba(47, 158, 68, 0.14);
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 22px 20px;
+  overflow: hidden;
+  border-radius: var(--dm-radius);
+  border: 1px solid var(--dm-border);
+  background: linear-gradient(135deg, var(--dm-tint-1) 0%, var(--dm-tint-2) 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 10px 28px -14px var(--dm-glow);
+  opacity: 0;
+  transform: translateY(14px);
+  animation: DashboardMain-enter 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.DashboardMain-card:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 18px 34px -14px var(--dm-glow);
+}
+
+.DashboardMain-card--green {
+  --dm-tint-1: #e4f6e4;
+  --dm-tint-2: #f2fbf0;
+  --dm-border: #cdeacb;
+  --dm-icon-1: #62d172;
+  --dm-icon-2: #2f9e44;
+  --dm-glow: rgba(47, 158, 68, 0.38);
+  --dm-watermark: rgba(47, 158, 68, 0.13);
+}
+
+.DashboardMain-card--amber {
+  --dm-tint-1: #fdf0cf;
+  --dm-tint-2: #fff9e8;
+  --dm-border: #f6e2ac;
+  --dm-icon-1: #ffd36b;
+  --dm-icon-2: #f0a52c;
+  --dm-glow: rgba(240, 165, 44, 0.4);
+  --dm-watermark: rgba(240, 165, 44, 0.16);
+}
+
+.DashboardMain-card--blue {
+  --dm-tint-1: #dcebfd;
+  --dm-tint-2: #eef6ff;
+  --dm-border: #c6dcf7;
+  --dm-icon-1: #6cb4ff;
+  --dm-icon-2: #2f80ed;
+  --dm-glow: rgba(47, 128, 237, 0.38);
+  --dm-watermark: rgba(47, 128, 237, 0.14);
+}
+
+.DashboardMain-card--purple {
+  --dm-tint-1: #eadcfb;
+  --dm-tint-2: #f6eeff;
+  --dm-border: #dccaf5;
+  --dm-icon-1: #c79bf5;
+  --dm-icon-2: #8e4ddb;
+  --dm-glow: rgba(142, 77, 219, 0.38);
+  --dm-watermark: rgba(142, 77, 219, 0.14);
+}
+
+/* ---------- Icon ---------- */
+.DashboardMain-iconBox {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  font-size: 28px;
+  color: #ffffff;
+  background: linear-gradient(145deg, var(--dm-icon-1), var(--dm-icon-2));
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.45) inset,
+    0 10px 20px -8px var(--dm-glow);
+}
+
+/* ---------- Content ---------- */
+.DashboardMain-content {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.DashboardMain-label {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--dm-muted);
+  white-space: nowrap;
+}
+
+.DashboardMain-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.DashboardMain-value {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--dm-ink);
+}
+
+.DashboardMain-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #1b6b32;
+  background: rgba(120, 214, 140, 0.35);
+  border: 1px solid rgba(47, 158, 68, 0.18);
+}
+
+.DashboardMain-badgeIcon {
+  font-size: 10px;
+}
+
+/* ---------- Watermark ---------- */
+.DashboardMain-watermark {
+  position: absolute;
+  right: -6px;
+  bottom: -14px;
+  z-index: 0;
+  font-size: 104px;
+  line-height: 1;
+  color: var(--dm-watermark);
+  pointer-events: none;
+  transform: rotate(-6deg);
+}
+
+/* ---------- Animation ---------- */
+@keyframes DashboardMain-enter {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1280px) {
+  .DashboardMain-card {
+    padding: 18px 16px;
+    gap: 12px;
+  }
+
+  .DashboardMain-iconBox {
+    width: 54px;
+    height: 54px;
+    font-size: 24px;
+    border-radius: 16px;
+  }
+
+  .DashboardMain-value {
+    font-size: 28px;
+  }
+
+  .DashboardMain-watermark {
+    font-size: 88px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .DashboardMain-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .DashboardMain {
+    padding: 14px;
+  }
+
+  .DashboardMain-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .DashboardMain-card {
+    padding: 18px;
+    gap: 16px;
+  }
+
+  .DashboardMain-iconBox {
+    width: 58px;
+    height: 58px;
+    font-size: 26px;
+  }
+
+  .DashboardMain-value {
+    font-size: 30px;
+  }
+}
+
+@media (max-width: 360px) {
+  .DashboardMain-value {
+    font-size: 26px;
+  }
+
+  .DashboardMain-watermark {
+    font-size: 76px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .DashboardMain-card {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

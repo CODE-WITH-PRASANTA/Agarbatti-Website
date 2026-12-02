@@ -1,0 +1,1653 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap');
+
+/* ================================================================== */
+/*  EnquryManagement – tokens                                          */
+/* ================================================================== */
+.EnquryManagement {
+  --eq-plum-900: #3a1049;
+  --eq-plum-700: #5b1f6e;
+  --eq-plum-500: #7b2f93;
+  --eq-plum-100: #f1e4f7;
+  --eq-gold-500: #e9b441;
+  --eq-gold-400: #f3c969;
+  --eq-cream-50: #fffaf3;
+  --eq-cream-100: #fdf3e6;
+  --eq-cream-200: #f8e8d2;
+  --eq-ink: #2b1635;
+  --eq-muted: #7d6b85;
+  --eq-line: #efe1cf;
+  --eq-green: #2f7d3a;
+  --eq-red: #d33a4a;
+  --eq-radius: 16px;
+
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 28px clamp(14px, 2.4vw, 32px) 40px;
+  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  color: var(--eq-ink);
+  /* simple page background */
+  background: linear-gradient(180deg, var(--eq-cream-50) 0%, #fff 70%);
+}
+
+.EnquryManagement *,
+.EnquryManagement *::before,
+.EnquryManagement *::after {
+  box-sizing: border-box;
+}
+
+.EnquryManagement button,
+.EnquryManagement input {
+  font-family: inherit;
+}
+
+.EnquryManagement button {
+  cursor: pointer;
+}
+
+.EnquryManagement button:disabled {
+  cursor: not-allowed;
+}
+
+.EnquryManagement :focus-visible {
+  outline: 3px solid rgba(233, 180, 65, 0.65);
+  outline-offset: 2px;
+}
+
+.EnquryManagement-icon {
+  flex: none;
+}
+
+/* ================================================================== */
+/*  Header                                                             */
+/* ================================================================== */
+.EnquryManagement-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.EnquryManagement-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.EnquryManagement-lotus {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  color: var(--eq-plum-500);
+}
+
+.EnquryManagement-title {
+  margin: 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(24px, 3.2vw, 34px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--eq-plum-900);
+}
+
+.EnquryManagement-subtitle {
+  margin: 4px 0 0;
+  color: var(--eq-muted);
+}
+
+/* ================================================================== */
+/*  Buttons                                                            */
+/* ================================================================== */
+.EnquryManagement-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 22px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.EnquryManagement-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.EnquryManagement-btn.is-sm {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+
+.EnquryManagement-btn.is-purple {
+  color: #fff;
+  background: linear-gradient(135deg, var(--eq-plum-500), var(--eq-plum-900));
+  box-shadow: 0 6px 16px rgba(91, 31, 110, 0.25);
+}
+
+.EnquryManagement-btn.is-purple:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(91, 31, 110, 0.35);
+}
+
+.EnquryManagement-btn.is-outline {
+  color: var(--eq-plum-700);
+  background: #fff;
+  border-color: #d9c3e4;
+}
+
+.EnquryManagement-btn.is-outline:hover {
+  background: var(--eq-plum-100);
+}
+
+.EnquryManagement-btn.is-ghost {
+  color: var(--eq-plum-700);
+  background: transparent;
+}
+
+.EnquryManagement-btn.is-ghost:hover {
+  background: var(--eq-plum-100);
+}
+
+.EnquryManagement-btn.is-danger {
+  color: #fff;
+  background: linear-gradient(135deg, #e5566a, var(--eq-red));
+  box-shadow: 0 6px 16px rgba(211, 58, 74, 0.25);
+}
+
+.EnquryManagement-btn.is-danger:hover {
+  transform: translateY(-1px);
+}
+
+/* ================================================================== */
+/*  Stats                                                              */
+/* ================================================================== */
+.EnquryManagement-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.EnquryManagement-statCard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 20px;
+  text-align: left;
+  color: var(--eq-ink);
+  border: 1.5px solid transparent;
+  border-radius: var(--eq-radius);
+  transition: transform 0.18s ease, box-shadow 0.2s ease;
+}
+
+.EnquryManagement-statCard:hover {
+  transform: translateY(-2px);
+}
+
+.EnquryManagement-statCard.is-current {
+  box-shadow: 0 0 0 3px rgba(233, 180, 65, 0.6);
+}
+
+.EnquryManagement-statIcon {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  flex: none;
+  color: #fff;
+  border-radius: 50%;
+}
+
+.EnquryManagement-statBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.EnquryManagement-statLabel {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.EnquryManagement-statRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.EnquryManagement-statValue {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.EnquryManagement-trend {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--eq-green);
+}
+
+/* Total – dark purple */
+.EnquryManagement-statCard.is-total {
+  color: #fff;
+  background: linear-gradient(135deg, #7b2f93, #3a1049);
+  box-shadow: 0 10px 24px rgba(58, 16, 73, 0.25);
+}
+
+.EnquryManagement-statCard.is-total .EnquryManagement-statIcon {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.EnquryManagement-statCard.is-total .EnquryManagement-trend {
+  padding: 2px 8px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+}
+
+.EnquryManagement-statCard.is-total.is-current {
+  box-shadow: 0 0 0 3px rgba(233, 180, 65, 0.7), 0 10px 24px rgba(58, 16, 73, 0.25);
+}
+
+/* Resolved – gold cream */
+.EnquryManagement-statCard.is-resolved {
+  background: linear-gradient(135deg, #fffaf0, #fdecc6);
+  border-color: #f3d189;
+}
+
+.EnquryManagement-statCard.is-resolved .EnquryManagement-statIcon {
+  background: radial-gradient(circle at 30% 25%, #d9a437, #a8680c);
+}
+
+/* Pending – lavender */
+.EnquryManagement-statCard.is-pending {
+  background: linear-gradient(135deg, #fbf4ff, #ecdaf6);
+  border-color: #e3cdf0;
+}
+
+.EnquryManagement-statCard.is-pending .EnquryManagement-statIcon {
+  background: radial-gradient(circle at 30% 25%, #8d3ba5, var(--eq-plum-900));
+}
+
+/* Today – peach */
+.EnquryManagement-statCard.is-today {
+  background: linear-gradient(135deg, #fff7ef, #fde3cc);
+  border-color: #f5cfae;
+}
+
+.EnquryManagement-statCard.is-today .EnquryManagement-statIcon {
+  background: radial-gradient(circle at 30% 25%, #e8743b, #b5360f);
+}
+
+.EnquryManagement-statCard.is-resolved .EnquryManagement-statLabel,
+.EnquryManagement-statCard.is-pending .EnquryManagement-statLabel,
+.EnquryManagement-statCard.is-today .EnquryManagement-statLabel,
+.EnquryManagement-statCard.is-resolved .EnquryManagement-statValue,
+.EnquryManagement-statCard.is-pending .EnquryManagement-statValue,
+.EnquryManagement-statCard.is-today .EnquryManagement-statValue {
+  color: var(--eq-plum-900);
+}
+
+/* ================================================================== */
+/*  Toolbar                                                            */
+/* ================================================================== */
+.EnquryManagement-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.EnquryManagement-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 280px;
+  max-width: 500px;
+  height: 48px;
+  padding: 0 18px;
+  color: var(--eq-plum-700);
+  background: #fff;
+  border: 1.5px solid var(--eq-line);
+  border-radius: 999px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.EnquryManagement-search:focus-within {
+  border-color: var(--eq-plum-500);
+  box-shadow: 0 0 0 4px rgba(123, 47, 147, 0.12);
+}
+
+.EnquryManagement-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 14px;
+  color: var(--eq-ink);
+}
+
+.EnquryManagement-search input::placeholder {
+  color: #a898ae;
+}
+
+.EnquryManagement-toolbar .EnquryManagement-btn {
+  height: 48px;
+}
+
+.EnquryManagement-toolbar .EnquryManagement-btn.is-export {
+  margin-left: auto;
+}
+
+/* ================================================================== */
+/*  Dropdown                                                           */
+/* ================================================================== */
+.EnquryManagement-dropdown {
+  position: relative;
+}
+
+.EnquryManagement-dropdown.is-toolbar {
+  min-width: 156px;
+}
+
+.EnquryManagement-dropdown.is-date {
+  min-width: 190px;
+}
+
+.EnquryManagement-dropdown.is-form {
+  width: 100%;
+}
+
+.EnquryManagement-dropdownTrigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--eq-ink);
+  text-align: left;
+  background: #fff;
+  border: 1.5px solid var(--eq-line);
+  border-radius: 12px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.EnquryManagement-dropdownTrigger:hover {
+  border-color: #dcc7e6;
+}
+
+.EnquryManagement-dropdownTrigger.is-open {
+  border-color: var(--eq-plum-500);
+  box-shadow: 0 0 0 4px rgba(123, 47, 147, 0.12);
+}
+
+.EnquryManagement-dropdownValue {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.EnquryManagement-dropdownTrigger .EnquryManagement-icon:last-child {
+  color: var(--eq-plum-700);
+  transition: transform 0.2s ease;
+}
+
+.EnquryManagement-dropdownTrigger.is-open .EnquryManagement-icon:last-child {
+  transform: rotate(180deg);
+}
+
+.EnquryManagement-dropdown.is-date .EnquryManagement-icon:first-child,
+.EnquryManagement-dropdown.is-range .EnquryManagement-icon:first-child {
+  color: var(--eq-plum-700);
+}
+
+.EnquryManagement-dropdown.is-range .EnquryManagement-dropdownTrigger {
+  min-width: 190px;
+  font-weight: 600;
+}
+
+.EnquryManagement-dropdown.is-mini .EnquryManagement-dropdownTrigger {
+  height: 38px;
+  min-width: 124px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+
+.EnquryManagement-dropdownMenu,
+.EnquryManagement-datePanel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  min-width: 100%;
+  margin: 0;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--eq-cream-200);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(58, 16, 73, 0.16);
+  transform-origin: top;
+  animation: EnquryManagement-pop 0.16s ease;
+}
+
+.EnquryManagement-dropdownMenu {
+  max-height: 280px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.EnquryManagement-dropdownMenu.is-right {
+  left: auto;
+  right: 0;
+}
+
+.EnquryManagement-dropdownMenu.is-up {
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform-origin: bottom;
+}
+
+.EnquryManagement-dropdownOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--eq-ink);
+  text-align: left;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+}
+
+.EnquryManagement-dropdownOption:hover {
+  background: var(--eq-cream-100);
+}
+
+.EnquryManagement-dropdownOption.is-selected {
+  font-weight: 600;
+  color: var(--eq-plum-700);
+  background: var(--eq-plum-100);
+}
+
+/* date range panel */
+.EnquryManagement-datePanel {
+  width: 300px;
+  padding: 8px;
+}
+
+.EnquryManagement-datePresets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.EnquryManagement-dateCustom {
+  margin-top: 8px;
+  padding: 12px 8px 4px;
+  border-top: 1px solid var(--eq-line);
+}
+
+.EnquryManagement-dateTitle {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--eq-plum-900);
+}
+
+.EnquryManagement-dateInputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.EnquryManagement-dateField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--eq-muted);
+}
+
+.EnquryManagement-dateField input {
+  width: 100%;
+  height: 40px;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--eq-ink);
+  background: #fff;
+  border: 1.5px solid var(--eq-line);
+  border-radius: 10px;
+  outline: 0;
+}
+
+.EnquryManagement-dateField input:focus {
+  border-color: var(--eq-plum-500);
+  box-shadow: 0 0 0 3px rgba(123, 47, 147, 0.12);
+}
+
+.EnquryManagement-dateActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* ================================================================== */
+/*  Bulk bar                                                           */
+/* ================================================================== */
+.EnquryManagement-bulk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 16px;
+  background: var(--eq-plum-100);
+  border: 1px solid #e0c8ee;
+  border-radius: 14px;
+  animation: EnquryManagement-pop 0.2s ease;
+}
+
+.EnquryManagement-bulkCount {
+  font-weight: 700;
+  color: var(--eq-plum-700);
+}
+
+.EnquryManagement-bulkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ================================================================== */
+/*  Table                                                              */
+/* ================================================================== */
+.EnquryManagement-card {
+  background: #fff;
+  border: 1px solid var(--eq-cream-200);
+  border-radius: 18px;
+  box-shadow: 0 6px 22px rgba(91, 31, 110, 0.06);
+}
+
+.EnquryManagement-tableWrap {
+  overflow-x: auto;
+  border-radius: 18px 18px 0 0;
+}
+
+.EnquryManagement-table {
+  width: 100%;
+  min-width: 1000px;
+  border-collapse: collapse;
+}
+
+.EnquryManagement-table th {
+  padding: 16px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--eq-plum-900);
+  text-align: left;
+  white-space: nowrap;
+  background: var(--eq-cream-100);
+  border-bottom: 1px solid var(--eq-line);
+}
+
+.EnquryManagement-table td {
+  padding: 14px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--eq-line);
+}
+
+.EnquryManagement-table tbody tr {
+  transition: background 0.18s ease;
+}
+
+.EnquryManagement-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.EnquryManagement-table tbody tr:hover {
+  background: var(--eq-cream-50);
+}
+
+.EnquryManagement-table tbody tr.is-selected {
+  background: rgba(241, 228, 247, 0.5);
+}
+
+.EnquryManagement-colCheck {
+  width: 52px;
+  padding-right: 0 !important;
+}
+
+.EnquryManagement-colActions {
+  text-align: center !important;
+}
+
+/* checkbox */
+.EnquryManagement-check {
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.EnquryManagement-check input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.EnquryManagement-checkBox {
+  position: relative;
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  background: #fff;
+  border: 1.6px solid #cdb7d6;
+  border-radius: 6px;
+  transition: all 0.15s ease;
+}
+
+.EnquryManagement-check input:checked + .EnquryManagement-checkBox,
+.EnquryManagement-check input:indeterminate + .EnquryManagement-checkBox {
+  background: var(--eq-plum-700);
+  border-color: var(--eq-plum-700);
+}
+
+.EnquryManagement-check input:checked + .EnquryManagement-checkBox::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.EnquryManagement-check input:indeterminate + .EnquryManagement-checkBox::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 8px;
+  width: 8px;
+  height: 2px;
+  background: #fff;
+}
+
+.EnquryManagement-check input:focus-visible + .EnquryManagement-checkBox {
+  outline: 3px solid rgba(233, 180, 65, 0.65);
+  outline-offset: 2px;
+}
+
+/* cells */
+.EnquryManagement-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--eq-plum-900);
+}
+
+.EnquryManagement-person.is-row {
+  min-width: 190px;
+}
+
+.EnquryManagement-personText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.EnquryManagement-personName {
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--eq-ink);
+}
+
+.EnquryManagement-personText small {
+  font-size: 13px;
+  color: var(--eq-muted);
+}
+
+.EnquryManagement-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 4px var(--eq-line);
+}
+
+.EnquryManagement-avatar.is-large {
+  width: 56px;
+  height: 56px;
+  font-size: 18px;
+}
+
+.EnquryManagement-avatar.is-tone0 { color: #6b2c8a; background: #ede3f7; }
+.EnquryManagement-avatar.is-tone1 { color: #a8680c; background: #fdeab8; }
+.EnquryManagement-avatar.is-tone2 { color: #2f7d3a; background: #dff1dc; }
+.EnquryManagement-avatar.is-tone3 { color: #d6336c; background: #fde0e6; }
+.EnquryManagement-avatar.is-tone4 { color: #5b3ea8; background: #e6dcf7; }
+.EnquryManagement-avatar.is-tone5 { color: #8a5a2b; background: #f1e0cc; }
+
+.EnquryManagement-email {
+  color: #4a3a52;
+  white-space: nowrap;
+}
+
+.EnquryManagement-cellSubject {
+  max-width: 230px;
+}
+
+.EnquryManagement-subject {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--eq-ink);
+}
+
+.EnquryManagement-date {
+  white-space: nowrap;
+}
+
+.EnquryManagement-date span {
+  display: block;
+  font-weight: 500;
+  color: var(--eq-ink);
+}
+
+.EnquryManagement-date small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--eq-muted);
+}
+
+/* category + status pills */
+.EnquryManagement-category {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.EnquryManagement-category.is-product { color: #2f7d3a; background: #e1f4e3; }
+.EnquryManagement-category.is-discount { color: #c0303f; background: #fde4e7; }
+.EnquryManagement-category.is-shipping { color: #6b2c8a; background: #ede3f7; }
+.EnquryManagement-category.is-return { color: #5b3ea8; background: #e6e0fa; }
+.EnquryManagement-category.is-payment { color: #a8680c; background: #fdeab8; }
+.EnquryManagement-category.is-other { color: #6f6577; background: #ece6ef; }
+
+.EnquryManagement-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.EnquryManagement-statusDot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.EnquryManagement-status.is-resolved { color: #2f7d3a; background: #dff1dc; }
+.EnquryManagement-status.is-pending { color: #a8680c; background: #fdebc2; }
+.EnquryManagement-status.is-in-progress { color: #1f5f8f; background: #d9eafa; }
+
+/* actions */
+.EnquryManagement-cellActions {
+  width: 1%;
+}
+
+.EnquryManagement-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.EnquryManagement-action {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  transition: transform 0.15s ease, filter 0.2s;
+}
+
+.EnquryManagement-action:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.1);
+}
+
+.EnquryManagement-action.is-view,
+.EnquryManagement-action.is-edit {
+  background: linear-gradient(145deg, var(--eq-plum-500), var(--eq-plum-900));
+}
+
+.EnquryManagement-action.is-delete {
+  background: linear-gradient(145deg, #ec5d6f, #cc2f40);
+}
+
+/* empty */
+.EnquryManagement-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 56px 20px;
+  text-align: center;
+}
+
+.EnquryManagement-emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+  color: var(--eq-plum-700);
+  background: var(--eq-plum-100);
+  border-radius: 50%;
+}
+
+.EnquryManagement-empty h3 {
+  margin: 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 20px;
+  color: var(--eq-plum-900);
+}
+
+.EnquryManagement-empty p {
+  margin: 0 0 12px;
+  color: var(--eq-muted);
+}
+
+/* ================================================================== */
+/*  Footer + pagination                                                */
+/* ================================================================== */
+.EnquryManagement-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--eq-line);
+}
+
+.EnquryManagement-showing {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--eq-muted);
+}
+
+.EnquryManagement-footerRight {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.EnquryManagement-pagination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.EnquryManagement-page {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--eq-ink);
+  background: #fff;
+  border: 1px solid var(--eq-line);
+  border-radius: 10px;
+  transition: all 0.15s ease;
+}
+
+.EnquryManagement-page:hover:not(:disabled):not(.is-current) {
+  color: var(--eq-plum-700);
+  background: var(--eq-plum-100);
+  border-color: var(--eq-plum-500);
+}
+
+.EnquryManagement-page.is-current {
+  color: #fff;
+  background: linear-gradient(145deg, var(--eq-plum-500), var(--eq-plum-900));
+  border-color: transparent;
+}
+
+.EnquryManagement-page:disabled {
+  opacity: 0.4;
+}
+
+.EnquryManagement-dots {
+  padding: 0 2px;
+  color: var(--eq-muted);
+}
+
+/* ================================================================== */
+/*  Modal                                                              */
+/* ================================================================== */
+.EnquryManagement-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(36, 10, 46, 0.5);
+  backdrop-filter: blur(4px);
+  animation: EnquryManagement-fade 0.2s ease;
+}
+
+.EnquryManagement-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+  color: var(--eq-ink);
+  background: #fff;
+  border: 1px solid var(--eq-cream-200);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(58, 16, 73, 0.3);
+  animation: EnquryManagement-modalIn 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+.EnquryManagement-modal.is-sm { max-width: 420px; }
+.EnquryManagement-modal.is-md { max-width: 560px; }
+.EnquryManagement-modal.is-lg { max-width: 720px; }
+
+.EnquryManagement-modalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--eq-line);
+  background: var(--eq-cream-50);
+}
+
+.EnquryManagement-modalTitle {
+  margin: 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 22px;
+  color: var(--eq-plum-900);
+}
+
+.EnquryManagement-modalSubtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--eq-muted);
+  word-break: break-word;
+}
+
+.EnquryManagement-modalClose {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  color: var(--eq-plum-700);
+  background: #fff;
+  border: 1px solid var(--eq-line);
+  border-radius: 10px;
+  transition: all 0.15s;
+}
+
+.EnquryManagement-modalClose:hover {
+  color: #fff;
+  background: var(--eq-plum-700);
+}
+
+.EnquryManagement-modalBody {
+  flex: 1;
+  padding: 22px 24px;
+  overflow-y: auto;
+}
+
+.EnquryManagement-modalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--eq-line);
+  background: var(--eq-cream-50);
+}
+
+/* ================================================================== */
+/*  Edit form                                                          */
+/* ================================================================== */
+.EnquryManagement-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.EnquryManagement-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.EnquryManagement-field.is-full {
+  grid-column: 1 / -1;
+}
+
+.EnquryManagement-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--eq-plum-900);
+}
+
+.EnquryManagement-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  font-size: 14px;
+  color: var(--eq-ink);
+  background: #fff;
+  border: 1.5px solid var(--eq-line);
+  border-radius: 12px;
+  outline: 0;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.EnquryManagement-input:focus {
+  border-color: var(--eq-plum-500);
+  box-shadow: 0 0 0 4px rgba(123, 47, 147, 0.12);
+}
+
+.EnquryManagement-input.is-invalid {
+  border-color: var(--eq-red);
+  box-shadow: 0 0 0 4px rgba(211, 58, 74, 0.1);
+}
+
+.EnquryManagement-error {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--eq-red);
+}
+
+.EnquryManagement-quote {
+  margin: 0;
+  padding: 12px 14px;
+  line-height: 1.6;
+  color: #4a3a52;
+  background: var(--eq-cream-100);
+  border-left: 4px solid var(--eq-gold-400);
+  border-radius: 10px;
+}
+
+.EnquryManagement-choiceGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.EnquryManagement-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--eq-muted);
+  background: #fff;
+  border: 1.5px solid var(--eq-line);
+  border-radius: 12px;
+  transition: all 0.18s ease;
+}
+
+.EnquryManagement-choice:hover {
+  border-color: #dcc7e6;
+}
+
+.EnquryManagement-choice.is-on.is-resolved { color: #2f7d3a; background: #dff1dc; border-color: #9fd199; }
+.EnquryManagement-choice.is-on.is-pending { color: #a8680c; background: #fdebc2; border-color: #ecd075; }
+.EnquryManagement-choice.is-on.is-in-progress { color: #1f5f8f; background: #d9eafa; border-color: #9cc6ea; }
+
+/* rich text editor */
+.EnquryManagement-editor {
+  overflow: hidden;
+  background: #fff;
+  border: 1.5px solid var(--eq-line);
+  border-radius: 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.EnquryManagement-editor:focus-within {
+  border-color: var(--eq-plum-500);
+  box-shadow: 0 0 0 4px rgba(123, 47, 147, 0.12);
+}
+
+.EnquryManagement-editorToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px;
+  background: var(--eq-cream-100);
+  border-bottom: 1px solid var(--eq-line);
+}
+
+.EnquryManagement-editorBtn {
+  min-width: 34px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--eq-plum-900);
+  background: #fff;
+  border: 1px solid var(--eq-line);
+  border-radius: 8px;
+  transition: all 0.15s;
+}
+
+.EnquryManagement-editorBtn:hover {
+  color: #fff;
+  background: var(--eq-plum-700);
+  border-color: var(--eq-plum-700);
+}
+
+.EnquryManagement-editorSep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: #e4d0b5;
+}
+
+.EnquryManagement-editorBody {
+  min-height: 140px;
+  max-height: 240px;
+  padding: 14px;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.6;
+  outline: 0;
+}
+
+.EnquryManagement-editorBody:empty::before {
+  content: attr(data-placeholder);
+  color: #a898ae;
+  pointer-events: none;
+}
+
+.EnquryManagement-editorBody ul,
+.EnquryManagement-editorBody ol,
+.EnquryManagement-richText ul,
+.EnquryManagement-richText ol {
+  margin: 6px 0;
+  padding-left: 22px;
+}
+
+.EnquryManagement-editorBody p,
+.EnquryManagement-richText p {
+  margin: 0 0 8px;
+}
+
+/* ================================================================== */
+/*  View modal                                                         */
+/* ================================================================== */
+.EnquryManagement-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.EnquryManagement-detailTop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.EnquryManagement-panel {
+  padding: 16px;
+  background: #fff;
+  border: 1px solid var(--eq-line);
+  border-radius: 14px;
+}
+
+.EnquryManagement-panelTitle {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--eq-plum-900);
+}
+
+.EnquryManagement-panel .EnquryManagement-person {
+  margin-bottom: 12px;
+}
+
+.EnquryManagement-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #4a3a52;
+}
+
+.EnquryManagement-contact li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  word-break: break-word;
+}
+
+.EnquryManagement-contact .EnquryManagement-icon {
+  color: var(--eq-plum-500);
+}
+
+.EnquryManagement-subjectLine {
+  margin: 0 0 8px;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--eq-plum-900);
+}
+
+.EnquryManagement-message {
+  margin: 0;
+  line-height: 1.65;
+  color: #4a3a52;
+}
+
+.EnquryManagement-richText {
+  line-height: 1.65;
+  color: #4a3a52;
+}
+
+.EnquryManagement-muted {
+  margin: 0;
+  color: var(--eq-muted);
+}
+
+/* ================================================================== */
+/*  Confirm                                                            */
+/* ================================================================== */
+.EnquryManagement-confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.EnquryManagement-confirmIcon {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  color: var(--eq-red);
+  background: #fde4e7;
+  border-radius: 50%;
+  box-shadow: 0 0 0 8px rgba(211, 58, 74, 0.08);
+}
+
+.EnquryManagement-confirmText {
+  margin: 0;
+  line-height: 1.6;
+  color: #4a3a52;
+}
+
+.EnquryManagement-confirmText strong {
+  color: var(--eq-plum-900);
+}
+
+/* ================================================================== */
+/*  Toasts                                                             */
+/* ================================================================== */
+.EnquryManagement-toasts {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.EnquryManagement-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(360px, calc(100vw - 40px));
+  padding: 12px 16px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #fff;
+  background: linear-gradient(135deg, #5b1f6e, #3a1049);
+  border-left: 4px solid #f3c969;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(58, 16, 73, 0.3);
+  animation: EnquryManagement-toastIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+.EnquryManagement-toast.is-danger { border-left-color: #ec5d6f; }
+.EnquryManagement-toast.is-info { border-left-color: #b8a0f0; }
+
+/* ================================================================== */
+/*  Animations                                                         */
+/* ================================================================== */
+@keyframes EnquryManagement-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes EnquryManagement-pop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes EnquryManagement-modalIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes EnquryManagement-toastIn {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .EnquryManagement *,
+  .EnquryManagement-overlay,
+  .EnquryManagement-modal,
+  .EnquryManagement-toast {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ================================================================== */
+/*  Responsive                                                         */
+/* ================================================================== */
+@media (max-width: 1200px) {
+  .EnquryManagement-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1000px) {
+  .EnquryManagement-search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .EnquryManagement-toolbar .EnquryManagement-btn.is-export {
+    margin-left: 0;
+  }
+}
+
+/* table turns into stacked cards on tablets and phones */
+@media (max-width: 900px) {
+  .EnquryManagement-table {
+    min-width: 0;
+  }
+
+  .EnquryManagement-table thead {
+    display: none;
+  }
+
+  .EnquryManagement-table,
+  .EnquryManagement-table tbody {
+    display: block;
+  }
+
+  .EnquryManagement-table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 14px;
+    padding: 16px;
+    border-bottom: 1px solid var(--eq-line);
+  }
+
+  .EnquryManagement-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .EnquryManagement-table td {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+  }
+
+  .EnquryManagement-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--eq-muted);
+  }
+
+  .EnquryManagement-table td.EnquryManagement-colCheck {
+    position: absolute;
+    top: 22px;
+    right: 16px;
+    z-index: 1;
+    width: auto;
+  }
+
+  .EnquryManagement-cellName,
+  .EnquryManagement-email,
+  .EnquryManagement-cellSubject,
+  .EnquryManagement-cellActions {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  .EnquryManagement-person.is-row {
+    min-width: 0;
+  }
+
+  .EnquryManagement-subject {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .EnquryManagement-cellActions {
+    width: auto;
+    padding-top: 4px !important;
+  }
+
+  .EnquryManagement-actions {
+    width: 100%;
+  }
+
+  .EnquryManagement-action {
+    flex: 1;
+    height: 40px;
+  }
+
+  .EnquryManagement-footer,
+  .EnquryManagement-footerRight {
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .EnquryManagement {
+    padding-top: 20px;
+  }
+
+  .EnquryManagement-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .EnquryManagement-lotus {
+    width: 38px;
+    height: 38px;
+  }
+
+  .EnquryManagement-dropdown.is-range .EnquryManagement-dropdownTrigger {
+    min-width: 0;
+  }
+
+  .EnquryManagement-stats {
+    gap: 10px;
+  }
+
+  .EnquryManagement-statCard {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .EnquryManagement-statIcon {
+    width: 48px;
+    height: 48px;
+  }
+
+  .EnquryManagement-statValue {
+    font-size: 26px;
+  }
+
+  .EnquryManagement-toolbar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .EnquryManagement-search,
+  .EnquryManagement-dropdown.is-date,
+  .EnquryManagement-btn.is-export {
+    grid-column: 1 / -1;
+  }
+
+  .EnquryManagement-dropdown.is-toolbar {
+    min-width: 0;
+  }
+
+  .EnquryManagement-toolbar > .EnquryManagement-btn {
+    width: 100%;
+  }
+
+  .EnquryManagement-datePanel {
+    width: 100%;
+  }
+
+  .EnquryManagement-pagination {
+    gap: 5px;
+  }
+
+  .EnquryManagement-page {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 6px;
+  }
+
+  .EnquryManagement-overlay {
+    align-items: end;
+    padding: 0;
+  }
+
+  .EnquryManagement-modal {
+    max-width: none !important;
+    max-height: 94vh;
+    border-radius: 22px 22px 0 0;
+  }
+
+  .EnquryManagement-modalHeader,
+  .EnquryManagement-modalBody,
+  .EnquryManagement-modalFooter {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .EnquryManagement-modalFooter .EnquryManagement-btn {
+    flex: 1;
+  }
+
+  .EnquryManagement-form {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .EnquryManagement-toasts {
+    right: 12px;
+    left: 12px;
+    bottom: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .EnquryManagement-table tbody tr {
+    grid-template-columns: 1fr;
+  }
+
+  .EnquryManagement-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .EnquryManagement-statCard {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .EnquryManagement-choiceGrid {
+    grid-template-columns: 1fr;
+  }
+}

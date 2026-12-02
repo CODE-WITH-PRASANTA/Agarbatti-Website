@@ -1,0 +1,695 @@
+/* =========================================================
+   Topbar.css
+   Devguru Agarbati Theme: White/Cream bar + Deep Royal Purple + Gold
+   (matches Login & Sidebar)
+========================================================= */
+
+:root {
+  --topbar-height: 68px;
+}
+
+.Topbar {
+  --tb-bg: #ffffff;
+  --tb-bg-soft: #fdf8f2;
+  --tb-border: #eadced;
+
+  --tb-purple: #2b0e42;
+  --tb-purple-2: #461a66;
+  --tb-purple-mid: #58247e;
+  --tb-gold: #f3c677;
+  --tb-gold-strong: #d4a047;
+  --tb-gold-soft: #faf3ea;
+  --tb-gold-border: #edd7ba;
+
+  --tb-text: #2a143a;
+  --tb-muted: #6f5a7e;
+  --tb-placeholder: #9b86ab;
+
+  --tb-shadow-sm: 0 1px 3px rgba(43, 14, 66, 0.08);
+  --tb-shadow-md: 0 22px 44px -14px rgba(43, 14, 66, 0.28),
+    0 8px 16px -8px rgba(43, 14, 66, 0.12);
+}
+
+.Topbar,
+.Topbar *,
+.Topbar *::before,
+.Topbar *::after {
+  box-sizing: border-box;
+}
+
+/* Fixed bar, offset by the shared --sidebar-width from MainLayout */
+.Topbar {
+  position: fixed;
+  top: 0;
+  left: var(--sidebar-width, 270px);
+  right: 0;
+  z-index: 90;
+  height: var(--topbar-height);
+
+  background: linear-gradient(90deg, #ffffff 0%, #fcf8fd 60%, var(--tb-gold-soft) 100%);
+  border-bottom: 1px solid var(--tb-border);
+  box-shadow: 0 4px 22px rgba(43, 14, 66, 0.07);
+
+  padding-left: max(24px, env(safe-area-inset-left));
+  padding-right: max(24px, env(safe-area-inset-right));
+  transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Thin purple-to-gold accent line under the bar */
+.Topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--tb-purple-2) 0%,
+    var(--tb-gold-strong) 45%,
+    transparent 100%
+  );
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+/* Reserves the space of the fixed topbar */
+.Topbar-spacer {
+  height: var(--topbar-height);
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.Topbar-inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  transition: opacity 0.15s ease;
+}
+
+.Topbar-inner.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.Topbar-left,
+.Topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* ---------- Sidebar Toggle ---------- */
+.Topbar-toggle-btn {
+  background: var(--tb-purple-2);
+  border: 1px solid var(--tb-purple-2);
+  color: var(--tb-gold);
+  cursor: pointer;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 6px 14px rgba(43, 14, 66, 0.22);
+  flex-shrink: 0;
+}
+
+.Topbar-toggle-btn:hover {
+  background: linear-gradient(135deg, #f9dc9c 0%, var(--tb-gold) 100%);
+  color: var(--tb-purple);
+  border-color: var(--tb-gold-strong);
+  box-shadow: 0 8px 20px rgba(212, 160, 71, 0.42);
+  transform: translateY(-1px);
+}
+
+/* ---------- Search ---------- */
+.Topbar-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.Topbar-search-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--tb-placeholder);
+  pointer-events: none;
+  transition: color 0.2s;
+}
+
+.Topbar-search-input {
+  background-color: #ffffff;
+  border: 1px solid var(--tb-border);
+  padding: 11px 64px 11px 40px;
+  border-radius: 24px;
+  outline: none;
+  width: clamp(160px, 22vw, 290px);
+  font-size: 13px;
+  color: var(--tb-text);
+  transition: all 0.25s ease;
+  font-family: inherit;
+  box-shadow: var(--tb-shadow-sm);
+}
+
+.Topbar-search-input::placeholder {
+  color: var(--tb-placeholder);
+}
+
+.Topbar-search-input:focus {
+  width: clamp(200px, 26vw, 320px);
+  border-color: var(--tb-purple-mid);
+  box-shadow: 0 0 0 4px rgba(243, 198, 119, 0.35);
+}
+
+.Topbar-search-box:focus-within .Topbar-search-icon {
+  color: var(--tb-purple-mid);
+}
+
+.Topbar-search-shortcut {
+  position: absolute;
+  right: 12px;
+  font-size: 10px;
+  font-family: inherit;
+  font-weight: 700;
+  color: var(--tb-purple-2);
+  background: var(--tb-gold-soft);
+  border: 1px solid var(--tb-gold-border);
+  padding: 2px 6px;
+  border-radius: 6px;
+  pointer-events: none;
+  letter-spacing: 0.3px;
+}
+
+/* ---------- Mobile search ---------- */
+.Topbar-mobile-search-btn {
+  display: none;
+}
+
+.Topbar-mobile-search-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 max(16px, env(safe-area-inset-left)) 0 max(16px, env(safe-area-inset-right));
+  background: #ffffff;
+  animation: topbarSearchSlide 0.18s ease-out;
+}
+
+.Topbar-mobile-search-overlay .Topbar-search-icon {
+  position: static;
+  flex-shrink: 0;
+  color: var(--tb-purple-mid);
+}
+
+.Topbar-mobile-search-input {
+  flex: 1;
+  min-width: 0;
+  background-color: #ffffff;
+  border: 1px solid var(--tb-purple-mid);
+  padding: 10px 14px;
+  border-radius: 22px;
+  outline: none;
+  font-size: 14px;
+  color: var(--tb-text);
+  font-family: inherit;
+  box-shadow: 0 0 0 4px rgba(243, 198, 119, 0.35);
+}
+
+.Topbar-mobile-search-input::placeholder {
+  color: var(--tb-placeholder);
+}
+
+.Topbar-mobile-search-close {
+  background: var(--tb-bg-soft);
+  border: 1px solid var(--tb-border);
+  color: var(--tb-muted);
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.Topbar-mobile-search-close:hover {
+  color: #ef4444;
+  background-color: #fef2f2;
+  border-color: #fecaca;
+}
+
+@keyframes topbarSearchSlide {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- Right actions ---------- */
+.Topbar-right {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.Topbar-action-wrapper {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.Topbar-action-btn {
+  background: #ffffff;
+  border: 1px solid var(--tb-border);
+  color: var(--tb-purple-2);
+  cursor: pointer;
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  box-shadow: var(--tb-shadow-sm);
+  flex-shrink: 0;
+}
+
+.Topbar-action-btn:hover,
+.Topbar-action-btn.active {
+  color: var(--tb-purple);
+  background: linear-gradient(135deg, #fdf3de 0%, var(--tb-gold) 100%);
+  border-color: var(--tb-gold-strong);
+  box-shadow: 0 6px 16px rgba(212, 160, 71, 0.38);
+  transform: translateY(-1px);
+}
+
+.Topbar-action-btn:focus-visible,
+.Topbar-toggle-btn:focus-visible,
+.Topbar-user:focus-visible,
+.Topbar-dropdown-item:focus-visible {
+  outline: 2px solid var(--tb-purple-mid);
+  outline-offset: 2px;
+}
+
+.Topbar-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: var(--tb-purple-2);
+  color: var(--tb-gold);
+  font-size: 10px;
+  font-weight: 800;
+  height: 19px;
+  min-width: 19px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(43, 14, 66, 0.38);
+}
+
+/* ---------- User ---------- */
+.Topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 4px 12px 4px 5px;
+  border-radius: 30px;
+  position: relative;
+  user-select: none;
+  background: #ffffff;
+  border: 1px solid var(--tb-border);
+  transition: all 0.2s ease;
+  margin-left: 4px;
+  flex-shrink: 0;
+  box-shadow: var(--tb-shadow-sm);
+}
+
+.Topbar-user:hover,
+.Topbar-user.active {
+  background-color: var(--tb-gold-soft);
+  border-color: var(--tb-gold-strong);
+}
+
+.Topbar-avatar-wrapper {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+}
+
+.Topbar-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--tb-gold-strong);
+  box-shadow: 0 0 0 3px rgba(243, 198, 119, 0.32);
+}
+
+.Topbar-status-indicator {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  background-color: #22c55e;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+}
+
+.Topbar-user-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.Topbar-username {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tb-purple);
+}
+
+.Topbar-role {
+  font-size: 11px;
+  color: var(--tb-muted);
+  font-weight: 600;
+}
+
+.Topbar-chevron {
+  color: var(--tb-muted);
+  transition: transform 0.25s ease;
+  flex-shrink: 0;
+}
+
+.Topbar-chevron.open {
+  transform: rotate(180deg);
+  color: var(--tb-purple-mid);
+}
+
+/* ---------- Dropdowns ---------- */
+.Topbar-dropdown {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: -4px;
+  background-color: #ffffff;
+  border: 1px solid var(--tb-border);
+  border-radius: 16px;
+  box-shadow: var(--tb-shadow-md);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  width: min(260px, calc(100vw - 32px));
+  animation: topbarDropdownSlide 0.2s ease-out;
+  color: var(--tb-text);
+  cursor: default;
+}
+
+@keyframes topbarDropdownSlide {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.Topbar-user-dropdown {
+  width: min(230px, calc(100vw - 32px));
+}
+
+/* Deep royal purple profile card */
+.Topbar-user-card {
+  padding: 12px 14px;
+  margin-bottom: 2px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--tb-purple-mid) 0%, var(--tb-purple) 100%);
+  border: 1px solid rgba(243, 198, 119, 0.32);
+}
+
+.Topbar-card-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+}
+
+.Topbar-card-email {
+  font-size: 11px;
+  color: var(--tb-gold);
+  margin: 3px 0 0 0;
+  word-break: break-all;
+}
+
+.Topbar-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--tb-text);
+  text-decoration: none;
+  border-radius: 9px;
+  transition: all 0.15s ease;
+}
+
+.Topbar-dropdown-item svg {
+  color: var(--tb-purple-mid);
+  flex-shrink: 0;
+}
+
+.Topbar-dropdown-item:hover {
+  background-color: var(--tb-gold-soft);
+  color: var(--tb-purple);
+  padding-left: 16px;
+  box-shadow: inset 3px 0 0 var(--tb-gold-strong);
+}
+
+/* Logout button (a <button>, so reset its defaults here) */
+button.Topbar-dropdown-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.Topbar-dropdown-item.logout,
+.Topbar-dropdown-item.logout svg {
+  color: #ef4444;
+}
+
+.Topbar-dropdown-item.logout:hover {
+  background-color: #fef2f2;
+  color: #dc2626;
+  box-shadow: inset 3px 0 0 #ef4444;
+}
+
+.Topbar-dropdown-divider {
+  height: 1px;
+  background-color: var(--tb-border);
+  margin: 4px 0;
+}
+
+/* ---------- Notifications ---------- */
+.Topbar-notifications-dropdown {
+  width: min(300px, calc(100vw - 32px));
+  padding: 12px;
+}
+
+.Topbar-dropdown-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--tb-border);
+  margin-bottom: 8px;
+}
+
+.Topbar-dropdown-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--tb-purple);
+}
+
+.Topbar-dropdown-badge {
+  font-size: 10px;
+  background: var(--tb-purple-2);
+  color: var(--tb-gold);
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 10px;
+  letter-spacing: 0.3px;
+}
+
+.Topbar-notification-list {
+  max-height: 320px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tb-gold-border) transparent;
+}
+
+.Topbar-notification-item {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  transition: background-color 0.15s;
+}
+
+.Topbar-notification-item:hover {
+  background-color: var(--tb-gold-soft);
+}
+
+.Topbar-notification-dot {
+  width: 8px;
+  height: 8px;
+  background-color: var(--tb-gold-strong);
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(243, 198, 119, 0.35);
+}
+
+.Topbar-notification-text {
+  font-size: 12.5px;
+  color: #4b365a;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.Topbar-notification-text strong {
+  color: var(--tb-purple);
+}
+
+.Topbar-notification-time {
+  font-size: 10.5px;
+  color: var(--tb-placeholder);
+  display: block;
+  margin-top: 3px;
+}
+
+/* =========================================================
+   Responsive
+========================================================= */
+
+@media (max-width: 1024px) {
+  .Topbar {
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
+  }
+
+  .Topbar-search-input {
+    width: clamp(140px, 18vw, 220px);
+  }
+
+  .Topbar-user-info {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 768px) {
+  .Topbar {
+    left: 0;
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+  }
+
+  .Topbar-inner {
+    gap: 8px;
+  }
+
+  .Topbar-left,
+  .Topbar-right {
+    gap: 8px;
+  }
+
+  .Topbar-search-box {
+    display: none;
+  }
+
+  .Topbar-mobile-search-btn {
+    display: flex;
+  }
+
+  .Topbar-user-info {
+    display: none;
+  }
+
+  .Topbar-user {
+    padding: 4px;
+    margin-left: 0;
+  }
+
+  .Topbar-chevron {
+    display: none;
+  }
+
+  .Topbar-dropdown {
+    position: fixed;
+    top: calc(var(--topbar-height) + 8px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  .Topbar-notification-list {
+    max-height: 50vh;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --topbar-height: 60px;
+  }
+
+  .Topbar-toggle-btn,
+  .Topbar-action-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .Topbar-avatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  .Topbar-dropdown {
+    left: 8px;
+    right: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .Topbar,
+  .Topbar-inner,
+  .Topbar-dropdown,
+  .Topbar-mobile-search-overlay,
+  .Topbar-toggle-btn,
+  .Topbar-action-btn,
+  .Topbar-chevron {
+    transition: none;
+    animation: none;
+  }
+}
