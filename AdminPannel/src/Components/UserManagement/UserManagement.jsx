@@ -1,5 +1,49 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import './UserManagement.css'
+
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+const USERS_URL = `${API_URL}/users`
+
+const parseJsonResponse = async (res, fallbackMessage) => {
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.message || fallbackMessage)
+  }
+  return data
+}
+
+const mapApiUser = (u) => ({
+  id: u._id,
+  userNo: u.userNo,
+  name: u.name || '',
+  email: u.email || '',
+  mobile: u.phone || '',
+  provider: u.provider || 'local',
+  avatar: u.avatar || '',
+  address: u.address || null,
+  role: u.role || 'Customer',
+  status: u.status || 'Active',
+  joinedAt: u.createdAt ? new Date(u.createdAt).getTime() : Date.now(),
+  lastLogin: u.lastLoginAt ? new Date(u.lastLoginAt).getTime() : null,
+})
+
+const fetchUsersFromApi = async ({ search, role, status, time, sort }) => {
+  const params = new URLSearchParams()
+  if (search && search.trim()) params.set('search', search.trim())
+  if (role && role !== 'All Roles') params.set('role', role)
+  if (status && status !== 'All Status') params.set('status', status)
+  if (time && time !== 'all') params.set('time', time)
+  if (sort?.key) params.set('sortKey', sort.key)
+  if (sort?.dir) params.set('sortDir', sort.dir)
+
+  const qs = params.toString()
+  const res = await fetch(`${USERS_URL}${qs ? `?${qs}` : ''}`)
+  const result = await parseJsonResponse(res, 'Failed to fetch users')
+  return {
+    users: Array.isArray(result.data) ? result.data.map(mapApiUser) : [],
+    stats: result.stats || { total: 0, active: 0, admins: 0, blocked: 0 },
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /*  Icons                                                              */
@@ -98,6 +142,12 @@ const ICON_PATHS = {
       <path d="M6 16a3 3 0 0 1 6 0M14.5 10h3.5M14.5 14h3.5" />
     </>
   ),
+  pin: (
+    <>
+      <path d="M12 21s6.5-5.8 6.5-10.5a6.5 6.5 0 1 0-13 0C5.5 15.2 12 21 12 21z" />
+      <circle cx="12" cy="10.5" r="2.2" />
+    </>
+  ),
   warning: (
     <>
       <path d="M12 3 2 20h20z" />
@@ -145,7 +195,7 @@ const UserManagementLotus = () => (
 )
 
 /* ------------------------------------------------------------------ */
-/*  Data                                                               */
+/*  Options                                                            */
 /* ------------------------------------------------------------------ */
 const ROLES = ['Customer', 'Manager', 'Admin']
 const STATUSES = ['Active', 'Inactive', 'Blocked']
@@ -165,100 +215,39 @@ const PAGE_SIZE_OPTIONS = [
   { value: 20, label: '20 / page' },
 ]
 
-const FIRST_NAMES = ['Rahul', 'Priya', 'Amit', 'Sneha', 'Rohit', 'Ananya', 'Vikram', 'Neha', 'Arjun', 'Pooja', 'Sanjay', 'Kavya', 'Manish', 'Divya', 'Suresh', 'Ritu', 'Deepak', 'Meera', 'Nikhil', 'Isha', 'Soumya', 'Biswajit', 'Smruti', 'Debasis']
-const LAST_NAMES = ['Sharma', 'Das', 'Kumar', 'Patel', 'Kapoor', 'Mishra', 'Singh', 'Nayak', 'Gupta', 'Mohanty', 'Verma', 'Panda', 'Reddy', 'Joshi', 'Behera', 'Rao']
-
-const DAY = 86400000
 const MIN = 60000
-const TOTAL_USERS = 8549
-
-const seededRandom = (seed) => {
-  let s = seed
-  return () => {
-    s = (s * 9301 + 49297) % 233280
-    return s / 233280
-  }
-}
-
-const shuffle = (arr, rand) => {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1))
-    ;[arr[i], arr[j]] = [arr[j], arr[i]]
-  }
-  return arr
-}
-
-/* 8,549 users: 8,120 active · 12 admins · 417 blocked (same as the design) */
-const buildUsers = (now) => {
-  const rand = seededRandom(11)
-  const fixed = [
-    { name: 'Rahul Sharma', email: 'rahul@gmail.com', mobile: '9876543210', role: 'Customer', joined: 1 * DAY, login: 2 * MIN },
-    { name: 'Priya Das', email: 'priya@gmail.com', mobile: '8765432109', role: 'Customer', joined: 2 * DAY, login: 60 * MIN },
-    { name: 'Amit Kumar', email: 'amit@gmail.com', mobile: '7654321098', role: 'Customer', joined: 3 * DAY, login: 180 * MIN },
-    { name: 'Sneha Patel', email: 'sneha@gmail.com', mobile: '6543210987', role: 'Customer', joined: 4 * DAY, login: 300 * MIN },
-    { name: 'Deepak Mishra', email: 'deepak@gmail.com', mobile: '5432109876', role: 'Admin', joined: 5 * DAY, login: 1 * DAY },
-  ]
-  const rest = TOTAL_USERS - fixed.length
-  const statusPool = shuffle(
-    [...Array(rest - 12 - 417).fill('Active'), ...Array(12).fill('Inactive'), ...Array(417).fill('Blocked')],
-    rand
-  )
-  const rolePool = shuffle([...Array(11).fill('Admin'), ...Array(70).fill('Manager'), ...Array(rest - 81).fill('Customer')], rand)
-
-  const list = []
-  let cursor = now - 5 * DAY - 40 * MIN
-  for (let i = 0; i < TOTAL_USERS; i++) {
-    const base = fixed[i]
-    const id = TOTAL_USERS - i
-    if (base) {
-      list.push({
-        id,
-        name: base.name,
-        email: base.email,
-        mobile: base.mobile,
-        role: base.role,
-        status: 'Active',
-        joinedAt: now - base.joined,
-        lastLogin: now - base.login,
-      })
-      continue
-    }
-    const first = FIRST_NAMES[Math.floor(rand() * FIRST_NAMES.length)]
-    const last = LAST_NAMES[Math.floor(rand() * LAST_NAMES.length)]
-    const age = Math.min(now - cursor, 30 * DAY)
-    list.push({
-      id,
-      name: `${first} ${last}`,
-      email: `${first}.${last}${id}@gmail.com`.toLowerCase(),
-      mobile: String(6 + Math.floor(rand() * 4)) + String(Math.floor(rand() * 1e9)).padStart(9, '0'),
-      role: rolePool[i - fixed.length],
-      status: statusPool[i - fixed.length],
-      joinedAt: cursor,
-      lastLogin: rand() < 0.03 ? null : now - Math.floor(rand() * age),
-    })
-    cursor -= Math.round((30 + rand() * 60) * MIN)
-  }
-  return list
-}
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const pad = (n) => String(n).padStart(2, '0')
-const formatNumber = (n) => Number(n).toLocaleString('en-IN')
-const slug = (s) => String(s).toLowerCase()
-const formatPhone = (m) => `+91 ${m.slice(0, 5)} ${m.slice(5)}`
-const userCode = (id) => `USR-${String(id).padStart(4, '0')}`
+const formatNumber = (n) => Number(n || 0).toLocaleString('en-IN')
+const slug = (s) => String(s || '').toLowerCase()
+const formatPhone = (m) => {
+  const raw = String(m || '').trim()
+  if (!raw) return 'Not provided'
+  if (/^\d{10}$/.test(raw)) return `+91 ${raw.slice(0, 5)} ${raw.slice(5)}`
+  return raw
+}
+const userCode = (item) => {
+  if (item && typeof item === 'object') {
+    if (Number.isFinite(Number(item.userNo)) && Number(item.userNo) > 0) {
+      return `USR-${String(item.userNo).padStart(4, '0')}`
+    }
+    return `USR-${String(item.id || '').slice(-6).toUpperCase()}`
+  }
+  return `USR-${String(item || '').slice(-6).toUpperCase()}`
+}
 
 const formatDate = (ts) => {
   const d = new Date(ts)
   return `${pad(d.getDate())} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
-const timeAgo = (ts) => {
+const timeAgo = (ts, now) => {
   if (!ts) return 'Never'
-  const mins = Math.floor((Date.now() - ts) / MIN)
+  const mins = Math.max(0, Math.floor((now - ts) / MIN))
   if (mins < 1) return 'Just now'
   if (mins < 60) return `${mins} ${mins === 1 ? 'min' : 'mins'} ago`
   const hours = Math.floor(mins / 60)
@@ -268,15 +257,22 @@ const timeAgo = (ts) => {
   return formatDate(ts)
 }
 
+const formatAddress = (addr) => {
+  if (!addr) return ''
+  const parts = [addr.line, addr.city, addr.state].filter(Boolean)
+  const text = parts.join(', ')
+  return addr.pin ? `${text}${text ? ' - ' : ''}${addr.pin}` : text
+}
+
 const initials = (name) =>
-  name
+  String(name || '?')
     .split(' ')
     .filter(Boolean)
     .map((w) => w[0])
     .slice(0, 2)
     .join('')
-    .toUpperCase()
-const tone = (name) => [...name].reduce((s, c) => s + c.charCodeAt(0), 0) % 6
+    .toUpperCase() || '?'
+const tone = (name) => [...String(name || '')].reduce((s, c) => s + c.charCodeAt(0), 0) % 6
 
 const pageList = (current, total) => {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
@@ -300,9 +296,19 @@ const useOutsideClick = (ref, handler, active = true) => {
   }, [ref, handler, active])
 }
 
-const downloadCsv = (list) => {
-  const head = ['User ID', 'Name', 'Email', 'Mobile', 'Role', 'Status', 'Joined On', 'Last Login']
-  const rows = list.map((u) => [userCode(u.id), u.name, u.email, formatPhone(u.mobile), u.role, u.status, formatDate(u.joinedAt), timeAgo(u.lastLogin)])
+const downloadCsv = (list, now) => {
+  const head = ['User ID', 'Name', 'Email', 'Mobile', 'Sign-In', 'Role', 'Status', 'Joined On', 'Last Login']
+  const rows = list.map((u) => [
+    userCode(u),
+    u.name,
+    u.email,
+    formatPhone(u.mobile),
+    u.provider === 'google' ? 'Google' : 'Email',
+    u.role,
+    u.status,
+    formatDate(u.joinedAt),
+    timeAgo(u.lastLogin, now),
+  ])
   const csv = [head, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
@@ -399,9 +405,24 @@ const UserManagementModal = ({ title, subtitle, onClose, children, footer, size 
   )
 }
 
-const UserManagementAvatar = ({ name, large = false }) => (
-  <span className={`UserManagement-avatar is-tone${tone(name)} ${large ? 'is-large' : ''}`}>{initials(name)}</span>
-)
+const UserManagementAvatar = ({ name, avatar = '', large = false }) => {
+  const [imgErr, setImgErr] = useState(false)
+  return (
+    <span className={`UserManagement-avatar is-tone${tone(name)} ${large ? 'is-large' : ''}`}>
+      {avatar && !imgErr ? (
+        <img
+          src={avatar}
+          alt={name || 'User'}
+          className="UserManagement-avatarImg"
+          referrerPolicy="no-referrer"
+          onError={() => setImgErr(true)}
+        />
+      ) : (
+        initials(name)
+      )}
+    </span>
+  )
+}
 
 const UserManagementStatus = ({ status }) => (
   <span className={`UserManagement-status is-${slug(status)}`}>
@@ -412,35 +433,67 @@ const UserManagementStatus = ({ status }) => (
 
 const UserManagementRole = ({ role }) => <span className={`UserManagement-role is-${slug(role)}`}>{role}</span>
 
+const UserManagementProvider = ({ provider }) => (
+  <span className={`UserManagement-provider ${provider === 'google' ? 'is-google' : ''}`}>
+    {provider === 'google' ? 'Google' : 'Email'}
+  </span>
+)
+
+const UserManagementSortIcon = ({ k, sort }) => (
+  <span className={`UserManagement-sortIcon ${sort.key === k ? 'is-active' : ''}`}>
+    <UserManagementIcon name={sort.key === k && sort.dir === 'asc' ? 'sortUp' : 'sortDown'} size={15} />
+  </span>
+)
+
 /* ------------------------------------------------------------------ */
 /*  Add / Edit modal                                                   */
 /* ------------------------------------------------------------------ */
-const UserManagementForm = ({ mode, user, users, onSave, onClose }) => {
+const UserManagementForm = ({ mode, user, onSave, onClose }) => {
   const [form, setForm] = useState({
     name: user ? user.name : '',
     email: user ? user.email : '',
     mobile: user ? user.mobile : '',
+    password: '',
     role: user ? user.role : 'Customer',
     status: user ? user.status : 'Active',
   })
   const [errors, setErrors] = useState({})
+  const [submitting, setSubmitting] = useState(false)
+  const [serverError, setServerError] = useState('')
 
   const set = (key, val) => {
     setForm((f) => ({ ...f, [key]: val }))
     setErrors((e) => ({ ...e, [key]: undefined }))
+    setServerError('')
   }
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     const er = {}
     const email = form.email.trim().toLowerCase()
     if (form.name.trim().length < 2) er.name = 'Enter the full name.'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) er.email = 'Enter a valid email address.'
-    else if (users.some((u) => u.email === email && (!user || u.id !== user.id))) er.email = 'This email is already in use.'
-    if (!/^\d{10}$/.test(form.mobile)) er.mobile = 'Enter a 10-digit mobile number.'
+    if (form.mobile && !/^\d{10}$/.test(form.mobile)) er.mobile = 'Enter a 10-digit mobile number.'
+    if (form.password && form.password.length < 6) er.password = 'Password must be at least 6 characters.'
     setErrors(er)
     if (Object.keys(er).length) return
-    onSave({ ...form, name: form.name.trim(), email })
+
+    try {
+      setSubmitting(true)
+      setServerError('')
+      await onSave({
+        name: form.name.trim(),
+        email,
+        mobile: form.mobile,
+        password: form.password,
+        role: form.role,
+        status: form.status,
+      })
+    } catch (err) {
+      setServerError(err?.message || 'Failed to save user')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const isAdd = mode === 'add'
@@ -453,16 +506,22 @@ const UserManagementForm = ({ mode, user, users, onSave, onClose }) => {
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="UserManagement-btn is-ghost" onClick={onClose}>
+          <button type="button" className="UserManagement-btn is-ghost" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
-          <button type="submit" form="UserManagement-form" className="UserManagement-btn is-gold">
-            {isAdd ? 'Add user' : 'Save changes'}
+          <button type="submit" form="UserManagement-form" className="UserManagement-btn is-gold" disabled={submitting}>
+            {submitting ? 'Saving...' : isAdd ? 'Add user' : 'Save changes'}
           </button>
         </>
       }
     >
       <form id="UserManagement-form" className="UserManagement-form" onSubmit={submit} noValidate>
+        {serverError && (
+          <div className="UserManagement-field is-full">
+            <p className="UserManagement-error">{serverError}</p>
+          </div>
+        )}
+
         <div className="UserManagement-field is-full">
           <label className="UserManagement-label" htmlFor="UserManagement-name">Full name</label>
           <input
@@ -471,7 +530,7 @@ const UserManagementForm = ({ mode, user, users, onSave, onClose }) => {
             value={form.name}
             onChange={(e) => set('name', e.target.value)}
             placeholder="e.g. Rahul Sharma"
-            maxLength={50}
+            maxLength={80}
             autoFocus
           />
           {errors.name && <p className="UserManagement-error">{errors.name}</p>}
@@ -498,9 +557,25 @@ const UserManagementForm = ({ mode, user, users, onSave, onClose }) => {
             className={`UserManagement-input ${errors.mobile ? 'is-invalid' : ''}`}
             value={form.mobile}
             onChange={(e) => set('mobile', e.target.value.replace(/\D/g, '').slice(0, 10))}
-            placeholder="10-digit number"
+            placeholder="Optional 10-digit"
           />
           {errors.mobile && <p className="UserManagement-error">{errors.mobile}</p>}
+        </div>
+
+        <div className="UserManagement-field is-full">
+          <label className="UserManagement-label" htmlFor="UserManagement-password">
+            {isAdd ? 'Password (optional)' : 'New password (optional)'}
+          </label>
+          <input
+            id="UserManagement-password"
+            type="password"
+            className={`UserManagement-input ${errors.password ? 'is-invalid' : ''}`}
+            value={form.password}
+            onChange={(e) => set('password', e.target.value)}
+            placeholder={isAdd ? 'Min. 6 characters for frontend sign-in' : 'Leave blank to keep existing password'}
+            autoComplete="new-password"
+          />
+          {errors.password && <p className="UserManagement-error">{errors.password}</p>}
         </div>
 
         <div className="UserManagement-field is-full">
@@ -545,15 +620,18 @@ const UserManagementForm = ({ mode, user, users, onSave, onClose }) => {
 /* ------------------------------------------------------------------ */
 /*  View modal                                                         */
 /* ------------------------------------------------------------------ */
-const UserManagementView = ({ user, onClose, onEdit, onToggleBlock }) => {
+const UserManagementView = ({ user, nowTs, onClose, onEdit, onToggleBlock }) => {
   const blocked = user.status === 'Blocked'
+  const addr = formatAddress(user.address)
   const rows = [
     ['mail', 'Email', user.email],
     ['phone', 'Mobile', formatPhone(user.mobile)],
+    ['shield', 'Sign-in method', user.provider === 'google' ? 'Continue with Google' : 'Email & Password'],
     ['calendar', 'Joined on', formatDate(user.joinedAt)],
-    ['clock', 'Last login', timeAgo(user.lastLogin)],
-    ['id', 'User ID', userCode(user.id)],
+    ['clock', 'Last login', timeAgo(user.lastLogin, nowTs)],
+    ['id', 'User ID', userCode(user)],
   ]
+  if (addr) rows.push(['pin', 'Saved address', addr])
 
   return (
     <UserManagementModal
@@ -575,11 +653,12 @@ const UserManagementView = ({ user, onClose, onEdit, onToggleBlock }) => {
       }
     >
       <div className="UserManagement-profile">
-        <UserManagementAvatar name={user.name} large />
+        <UserManagementAvatar name={user.name} avatar={user.avatar} large />
         <h3 className="UserManagement-profileName">{user.name}</h3>
         <div className="UserManagement-profileTags">
           <UserManagementRole role={user.role} />
           <UserManagementStatus status={user.status} />
+          <UserManagementProvider provider={user.provider} />
         </div>
       </div>
 
@@ -642,8 +721,11 @@ const UserManagementConfirm = ({ items, onCancel, onConfirm }) => {
 /*  Main component                                                     */
 /* ------------------------------------------------------------------ */
 const UserManagement = () => {
-  const nowRef = useRef(Date.now())
-  const [users, setUsers] = useState(() => buildUsers(nowRef.current))
+  const [nowTs, setNowTs] = useState(() => Date.now())
+  const [users, setUsers] = useState([])
+  const [stats, setStats] = useState({ total: 0, active: 0, admins: 0, blocked: 0 })
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [search, setSearch] = useState('')
   const [role, setRole] = useState('All Roles')
   const [status, setStatus] = useState('All Status')
@@ -662,51 +744,75 @@ const UserManagement = () => {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3000)
   }, [])
 
-  /* stats always reflect every user */
-  const stats = useMemo(
-    () => ({
-      total: users.length,
-      active: users.filter((u) => u.status === 'Active').length,
-      admins: users.filter((u) => u.role === 'Admin').length,
-      blocked: users.filter((u) => u.status === 'Blocked').length,
-    }),
-    [users]
-  )
+  const loadUsers = useCallback(async (query) => {
+    try {
+      setLoading(true)
+      setLoadError('')
+      const result = await fetchUsersFromApi(query)
+      setUsers(result.users)
+      setStats(result.stats)
+      setNowTs(Date.now())
+    } catch (err) {
+      setLoadError(err?.message || 'Failed to load users')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
-  /* table filters */
-  const filtered = useMemo(() => {
-    const now = nowRef.current
-    const todayStart = new Date(now).setHours(0, 0, 0, 0)
-    const q = search.trim().toLowerCase()
-    const digits = q.replace(/\D/g, '')
-    let cutoff = 0
-    if (time === 'today') cutoff = todayStart
-    else if (time !== 'all') cutoff = now - Number(time) * DAY
-
-    const dir = sort.dir === 'asc' ? 1 : -1
-    return users
-      .filter((u) => {
-        if (role !== 'All Roles' && u.role !== role) return false
-        if (status !== 'All Status' && u.status !== status) return false
-        if (u.joinedAt < cutoff) return false
-        if (q) {
-          const hit = u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (digits.length > 0 && u.mobile.includes(digits))
-          if (!hit) return false
-        }
-        return true
+  useEffect(() => {
+    let active = true
+    fetchUsersFromApi({ search, role, status, time, sort })
+      .then((result) => {
+        if (!active) return
+        setUsers(result.users)
+        setStats(result.stats)
+        setNowTs(Date.now())
+        setLoadError('')
       })
-      .sort((a, b) => ((a[sort.key] || 0) - (b[sort.key] || 0)) * dir)
-  }, [users, search, role, status, time, sort])
+      .catch((err) => {
+        if (!active) return
+        setLoadError(err?.message || 'Failed to load users')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [search, role, status, time, sort])
 
+  const filtered = users
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentPage = Math.min(page, totalPages)
   const startIdx = (currentPage - 1) * pageSize
   const rows = filtered.slice(startIdx, startIdx + pageSize)
 
-  useEffect(() => {
+  /* filter/page setters */
+  const handleSearchChange = (next) => {
+    setSearch(next)
     setPage(1)
     setSelected(new Set())
-  }, [search, role, status, time, pageSize])
+  }
+  const handleRoleChange = (next) => {
+    setRole(next)
+    setPage(1)
+    setSelected(new Set())
+  }
+  const handleStatusChange = (next) => {
+    setStatus(next)
+    setPage(1)
+    setSelected(new Set())
+  }
+  const handleTimeChange = (next) => {
+    setTime(next)
+    setPage(1)
+    setSelected(new Set())
+  }
+  const handlePageSizeChange = (next) => {
+    setPageSize(next)
+    setPage(1)
+    setSelected(new Set())
+  }
 
   /* selection */
   const allOnPage = rows.length > 0 && rows.every((r) => selected.has(r.id))
@@ -718,7 +824,8 @@ const UserManagement = () => {
   const toggleRow = (id) =>
     setSelected((s) => {
       const n = new Set(s)
-      n.has(id) ? n.delete(id) : n.add(id)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
       return n
     })
 
@@ -730,49 +837,104 @@ const UserManagement = () => {
       return n
     })
 
-  const toggleSort = (key) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' }))
+  const toggleSort = (key) =>
+    setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' }))
 
   /* actions */
   const closeModal = useCallback(() => setModal(null), [])
 
-  const addUser = (data) => {
-    const id = users.reduce((m, u) => Math.max(m, u.id), 0) + 1
-    setUsers((list) => [{ ...data, id, joinedAt: Date.now(), lastLogin: null }, ...list])
-    setSort({ key: 'joinedAt', dir: 'desc' })
-    setPage(1)
+  const addUser = async (data) => {
+    const res = await fetch(USERS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+    const result = await parseJsonResponse(res, 'Failed to add user')
     setModal(null)
-    toast(`${data.name} was added`)
+    setPage(1)
+    toast(`${result.data.name} added to database`)
+    await loadUsers({ search, role, status, time, sort })
   }
 
-  const saveUser = (id, data) => {
-    setUsers((list) => list.map((u) => (u.id === id ? { ...u, ...data } : u)))
+  const saveUser = async (id, data) => {
+    const res = await fetch(`${USERS_URL}/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+    await parseJsonResponse(res, 'Failed to update user')
     setModal(null)
     toast('User details updated')
+    await loadUsers({ search, role, status, time, sort })
   }
 
-  const bulkStatus = (next) => {
-    setUsers((list) => list.map((u) => (selected.has(u.id) ? { ...u, status: next } : u)))
-    toast(`${formatNumber(selected.size)} user${selected.size > 1 ? 's' : ''} ${next === 'Blocked' ? 'blocked' : 'activated'}`, next === 'Blocked' ? 'info' : 'success')
-    setSelected(new Set())
+  const bulkStatus = async (next) => {
+    try {
+      const ids = Array.from(selected)
+      const res = await fetch(`${USERS_URL}/bulk/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, status: next }),
+      })
+      await parseJsonResponse(res, 'Failed to update selected users')
+      toast(
+        `${formatNumber(ids.length)} user${ids.length > 1 ? 's' : ''} ${next === 'Blocked' ? 'blocked' : 'activated'}`,
+        next === 'Blocked' ? 'info' : 'success'
+      )
+      setSelected(new Set())
+      await loadUsers({ search, role, status, time, sort })
+    } catch (err) {
+      toast(err?.message || 'Failed to update selected users', 'danger')
+    }
   }
 
-  const toggleBlock = (user) => {
-    const next = user.status === 'Blocked' ? 'Active' : 'Blocked'
-    setUsers((list) => list.map((u) => (u.id === user.id ? { ...u, status: next } : u)))
-    setModal({ type: 'view', user: { ...user, status: next } })
-    toast(next === 'Blocked' ? `${user.name} was blocked` : `${user.name} was activated`, next === 'Blocked' ? 'info' : 'success')
+  const toggleBlock = async (user) => {
+    try {
+      const next = user.status === 'Blocked' ? 'Active' : 'Blocked'
+      const res = await fetch(`${USERS_URL}/${user.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: next }),
+      })
+      const result = await parseJsonResponse(res, 'Failed to update user status')
+      const updated = mapApiUser(result.data)
+      setModal({ type: 'view', user: updated })
+      toast(
+        next === 'Blocked' ? `${updated.name} was blocked` : `${updated.name} was activated`,
+        next === 'Blocked' ? 'info' : 'success'
+      )
+      await loadUsers({ search, role, status, time, sort })
+    } catch (err) {
+      toast(err?.message || 'Failed to update user status', 'danger')
+    }
   }
 
-  const confirmDelete = () => {
-    const ids = new Set(modal.items.map((i) => i.id))
-    setUsers((list) => list.filter((u) => !ids.has(u.id)))
-    setSelected((s) => {
-      const n = new Set(s)
-      ids.forEach((id) => n.delete(id))
-      return n
-    })
-    toast(ids.size === 1 ? `${modal.items[0].name} was deleted` : `${formatNumber(ids.size)} users deleted`, 'danger')
-    setModal(null)
+  const confirmDelete = async () => {
+    try {
+      const ids = modal.items.map((i) => i.id)
+      if (ids.length === 1) {
+        const res = await fetch(`${USERS_URL}/${ids[0]}`, { method: 'DELETE' })
+        await parseJsonResponse(res, 'Failed to delete user')
+        toast(`${modal.items[0].name} was deleted`, 'danger')
+      } else {
+        const res = await fetch(`${USERS_URL}/bulk/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids }),
+        })
+        await parseJsonResponse(res, 'Failed to delete users')
+        toast(`${formatNumber(ids.length)} users deleted`, 'danger')
+      }
+      setSelected((s) => {
+        const n = new Set(s)
+        ids.forEach((id) => n.delete(id))
+        return n
+      })
+      setModal(null)
+      await loadUsers({ search, role, status, time, sort })
+    } catch (err) {
+      toast(err?.message || 'Failed to delete user', 'danger')
+    }
   }
 
   const exportUsers = () => {
@@ -781,7 +943,7 @@ const UserManagement = () => {
       toast('There are no users to export', 'info')
       return
     }
-    downloadCsv(list)
+    downloadCsv(list, nowTs)
     toast(`Exported ${formatNumber(list.length)} user${list.length > 1 ? 's' : ''} to CSV`)
   }
 
@@ -791,21 +953,61 @@ const UserManagement = () => {
     setRole('All Roles')
     setStatus('All Status')
     setTime('all')
+    setPage(1)
+    setSelected(new Set())
     toast('Filters cleared', 'info')
   }
 
   const STAT_CARDS = [
-    { key: 'total', label: 'Total Users', value: stats.total, trend: 12.5, icon: 'users', active: role === 'All Roles' && status === 'All Status', apply: () => { setRole('All Roles'); setStatus('All Status') } },
-    { key: 'active', label: 'Active Users', value: stats.active, trend: 14.2, icon: 'userCheck', active: status === 'Active' && role === 'All Roles', apply: () => { setRole('All Roles'); setStatus('Active') } },
-    { key: 'admins', label: 'Admins', value: stats.admins, trend: 0, icon: 'shield', active: role === 'Admin' && status === 'All Status', apply: () => { setStatus('All Status'); setRole('Admin') } },
-    { key: 'blocked', label: 'Blocked Users', value: stats.blocked, trend: -3.1, icon: 'ban', active: status === 'Blocked' && role === 'All Roles', apply: () => { setRole('All Roles'); setStatus('Blocked') } },
+    {
+      key: 'total',
+      label: 'Total Users',
+      value: stats.total,
+      icon: 'users',
+      active: role === 'All Roles' && status === 'All Status',
+      apply: () => {
+        setRole('All Roles')
+        setStatus('All Status')
+        setPage(1)
+      },
+    },
+    {
+      key: 'active',
+      label: 'Active Users',
+      value: stats.active,
+      icon: 'userCheck',
+      active: status === 'Active' && role === 'All Roles',
+      apply: () => {
+        setRole('All Roles')
+        setStatus('Active')
+        setPage(1)
+      },
+    },
+    {
+      key: 'admins',
+      label: 'Admins',
+      value: stats.admins,
+      icon: 'shield',
+      active: role === 'Admin' && status === 'All Status',
+      apply: () => {
+        setStatus('All Status')
+        setRole('Admin')
+        setPage(1)
+      },
+    },
+    {
+      key: 'blocked',
+      label: 'Blocked Users',
+      value: stats.blocked,
+      icon: 'ban',
+      active: status === 'Blocked' && role === 'All Roles',
+      apply: () => {
+        setRole('All Roles')
+        setStatus('Blocked')
+        setPage(1)
+      },
+    },
   ]
-
-  const SortIcon = ({ k }) => (
-    <span className={`UserManagement-sortIcon ${sort.key === k ? 'is-active' : ''}`}>
-      <UserManagementIcon name={sort.key === k && sort.dir === 'asc' ? 'sortUp' : 'sortDown'} size={15} />
-    </span>
-  )
 
   return (
     <section className="UserManagement">
@@ -815,7 +1017,7 @@ const UserManagement = () => {
           <UserManagementLotus />
           <div>
             <h1 className="UserManagement-title">User Management</h1>
-            <p className="UserManagement-subtitle">Manage your platform users and their permissions.</p>
+            <p className="UserManagement-subtitle">Manage registered customers, Google sign-ins, and permissions.</p>
           </div>
         </div>
         <button type="button" className="UserManagement-btn is-gold" onClick={() => setModal({ type: 'add' })}>
@@ -842,9 +1044,6 @@ const UserManagement = () => {
               <span className="UserManagement-statLabel">{s.label}</span>
               <span className="UserManagement-statRow">
                 <strong className="UserManagement-statValue">{formatNumber(s.value)}</strong>
-                <span className={`UserManagement-trend ${s.trend < 0 ? 'is-down' : s.trend === 0 ? 'is-flat' : ''}`}>
-                  {s.trend < 0 ? '↓' : s.trend === 0 ? '→' : '↑'} {Math.abs(s.trend)}%
-                </span>
               </span>
             </span>
           </button>
@@ -858,14 +1057,14 @@ const UserManagement = () => {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => handleSearchChange(e.target.value)}
             placeholder="Search by name, email or mobile..."
             aria-label="Search users"
           />
         </div>
-        <UserManagementDropdown className="is-toolbar" value={role} onChange={setRole} options={ROLE_OPTIONS} ariaLabel="Filter by role" />
-        <UserManagementDropdown className="is-toolbar" value={status} onChange={setStatus} options={STATUS_OPTIONS} ariaLabel="Filter by status" />
-        <UserManagementDropdown className="is-toolbar is-wide" value={time} onChange={setTime} options={TIME_OPTIONS} ariaLabel="Filter by joined date" icon="calendar" />
+        <UserManagementDropdown className="is-toolbar" value={role} onChange={handleRoleChange} options={ROLE_OPTIONS} ariaLabel="Filter by role" />
+        <UserManagementDropdown className="is-toolbar" value={status} onChange={handleStatusChange} options={STATUS_OPTIONS} ariaLabel="Filter by status" />
+        <UserManagementDropdown className="is-toolbar is-wide" value={time} onChange={handleTimeChange} options={TIME_OPTIONS} ariaLabel="Filter by joined date" icon="calendar" />
         {hasFilter && (
           <button type="button" className="UserManagement-btn is-ghost" onClick={resetFilters}>
             Reset
@@ -921,12 +1120,12 @@ const UserManagement = () => {
                 <th>Status</th>
                 <th>
                   <button type="button" className="UserManagement-sortBtn" onClick={() => toggleSort('joinedAt')}>
-                    Joined On <SortIcon k="joinedAt" />
+                    Joined On <UserManagementSortIcon k="joinedAt" sort={sort} />
                   </button>
                 </th>
                 <th>
                   <button type="button" className="UserManagement-sortBtn" onClick={() => toggleSort('lastLogin')}>
-                    Last Login <SortIcon k="lastLogin" />
+                    Last Login <UserManagementSortIcon k="lastLogin" sort={sort} />
                   </button>
                 </th>
                 <th className="UserManagement-colActions">Actions</th>
@@ -943,10 +1142,10 @@ const UserManagement = () => {
                   </td>
                   <td className="UserManagement-cellUser">
                     <div className="UserManagement-user">
-                      <UserManagementAvatar name={u.name} />
+                      <UserManagementAvatar name={u.name} avatar={u.avatar} />
                       <div className="UserManagement-userText">
                         <strong className="UserManagement-userName">{u.name}</strong>
-                        <span className="UserManagement-userPhone">{formatPhone(u.mobile)}</span>
+                        <span className="UserManagement-userPhone">{u.mobile ? formatPhone(u.mobile) : userCode(u)}</span>
                       </div>
                     </div>
                   </td>
@@ -963,7 +1162,7 @@ const UserManagement = () => {
                     {formatDate(u.joinedAt)}
                   </td>
                   <td data-label="Last login" className="UserManagement-date">
-                    {timeAgo(u.lastLogin)}
+                    {timeAgo(u.lastLogin, nowTs)}
                   </td>
                   <td className="UserManagement-cellActions">
                     <div className="UserManagement-actions">
@@ -983,16 +1182,41 @@ const UserManagement = () => {
             </tbody>
           </table>
 
-          {rows.length === 0 && (
+          {loading && rows.length === 0 && (
+            <div className="UserManagement-empty">
+              <div className="UserManagement-emptyIcon">
+                <UserManagementIcon name="clock" size={28} />
+              </div>
+              <h3>Loading users...</h3>
+              <p>Fetching registered accounts from the database.</p>
+            </div>
+          )}
+
+          {!loading && loadError && rows.length === 0 && (
+            <div className="UserManagement-empty">
+              <div className="UserManagement-emptyIcon">
+                <UserManagementIcon name="warning" size={28} />
+              </div>
+              <h3>Unable to load users</h3>
+              <p>{loadError}</p>
+              <button type="button" className="UserManagement-btn is-outline" onClick={() => loadUsers({ search, role, status, time, sort })}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          {!loading && !loadError && rows.length === 0 && (
             <div className="UserManagement-empty">
               <div className="UserManagement-emptyIcon">
                 <UserManagementIcon name="search" size={28} />
               </div>
-              <h3>No users found</h3>
-              <p>Try a different search or clear your filters.</p>
-              <button type="button" className="UserManagement-btn is-outline" onClick={resetFilters}>
-                Clear filters
-              </button>
+              <h3>{hasFilter ? 'No users found' : 'No users yet'}</h3>
+              <p>{hasFilter ? 'Try a different search or clear your filters.' : 'Users who sign in or register on the website will appear here.'}</p>
+              {hasFilter && (
+                <button type="button" className="UserManagement-btn is-outline" onClick={resetFilters}>
+                  Clear filters
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1007,7 +1231,7 @@ const UserManagement = () => {
             <UserManagementDropdown
               className="is-mini"
               value={pageSize}
-              onChange={setPageSize}
+              onChange={handlePageSizeChange}
               options={PAGE_SIZE_OPTIONS}
               ariaLabel="Rows per page"
               align="right"
@@ -1041,12 +1265,12 @@ const UserManagement = () => {
       </div>
 
       {/* Modals */}
-      {modal && modal.type === 'add' && <UserManagementForm mode="add" users={users} onSave={addUser} onClose={closeModal} />}
+      {modal && modal.type === 'add' && <UserManagementForm mode="add" onSave={addUser} onClose={closeModal} />}
       {modal && modal.type === 'edit' && (
-        <UserManagementForm mode="edit" user={modal.user} users={users} onSave={(data) => saveUser(modal.user.id, data)} onClose={closeModal} />
+        <UserManagementForm mode="edit" user={modal.user} onSave={(data) => saveUser(modal.user.id, data)} onClose={closeModal} />
       )}
       {modal && modal.type === 'view' && (
-        <UserManagementView user={modal.user} onClose={closeModal} onEdit={(u) => setModal({ type: 'edit', user: u })} onToggleBlock={toggleBlock} />
+        <UserManagementView user={modal.user} nowTs={nowTs} onClose={closeModal} onEdit={(u) => setModal({ type: 'edit', user: u })} onToggleBlock={toggleBlock} />
       )}
       {modal && modal.type === 'delete' && <UserManagementConfirm items={modal.items} onCancel={closeModal} onConfirm={confirmDelete} />}
 

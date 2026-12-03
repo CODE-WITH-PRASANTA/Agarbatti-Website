@@ -823,6 +823,15 @@
   transform: translateX(16px);
 }
 
+.ProductManage-switch.is-bestseller.is-on {
+  color: #8c5a00;
+  background: #fdf0cb;
+}
+
+.ProductManage-switch.is-bestseller.is-on .ProductManage-switchKnob {
+  background: #d9a441;
+}
+
 /* rating */
 .ProductManage-rating {
   white-space: nowrap;

@@ -1,5 +1,25 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import './ProductManage.css'
+
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+const BACKEND_ORIGIN = API_URL.replace(/\/api$/i, '')
+const PRODUCTS_URL = `${API_URL}/products`
+const CATEGORIES_URL = `${API_URL}/categories`
+
+const resolveMediaUrl = (path) => {
+  if (!path) return ''
+  if (/^(https?:|blob:|data:)/i.test(path)) return path
+  return `${BACKEND_ORIGIN}${path.startsWith('/') ? path : `/${path}`}`
+}
+
+const parseJsonResponse = async (res, fallbackMessage) => {
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.message || fallbackMessage)
+  }
+  return data
+}
 
 /* ------------------------------------------------------------------ */
 /*  Icons                                                              */
@@ -123,8 +143,6 @@ const ProductManageLotus = () => (
 /* ------------------------------------------------------------------ */
 /*  Data                                                               */
 /* ------------------------------------------------------------------ */
-const CATEGORIES = ['Premium', 'Floral', 'Religious', 'Aromatic', 'Woody', 'Herbal']
-
 const CATEGORY_EMOJI = {
   Premium: '🪔',
   Floral: '🌹',
@@ -148,79 +166,11 @@ const PAGE_SIZE_OPTIONS = [
   { value: 20, label: '20 / page' },
 ]
 
-const CATEGORY_FILTER_OPTIONS = [
-  { value: 'All Categories', label: 'All Categories' },
-  ...CATEGORIES.map((c) => ({ value: c, label: c })),
-]
-
 const STATUS_FILTER_OPTIONS = [
   { value: 'All Status', label: 'All Status' },
   { value: 'Active', label: 'Active' },
   { value: 'Inactive', label: 'Inactive' },
 ]
-
-const SEED_PRODUCTS = [
-  { name: 'Sandalwood Premium', short: 'Pure sandalwood fragrance for a calm and sacred home.', cat: 'Premium', price: 199, discount: 10, stock: 250, rating: 4.8, reviews: 1200 },
-  { name: 'Rose Fragrance', short: 'Fresh rose incense sticks that fill every corner with petals.', cat: 'Floral', price: 149, discount: 15, stock: 320, rating: 4.7, reviews: 980 },
-  { name: 'Divine Pooja Sticks', short: 'Perfect for daily prayers and festive rituals.', cat: 'Religious', price: 249, discount: 20, stock: 180, rating: 4.9, reviews: 1500 },
-  { name: 'Lavender Premium', short: 'Calm your mind with soothing lavender incense.', cat: 'Aromatic', price: 179, discount: 10, stock: 220, rating: 4.6, reviews: 720 },
-  { name: 'Jasmine Bliss', short: 'Refreshing jasmine aroma for a peaceful evening.', cat: 'Floral', price: 129, discount: 12, stock: 300, rating: 4.7, reviews: 640 },
-]
-
-const SCENTS = [
-  ['Champa', 'Floral'], ['Mogra', 'Floral'], ['Lotus', 'Floral'], ['Kesar', 'Premium'],
-  ['Oud', 'Premium'], ['Musk', 'Aromatic'], ['Vanilla', 'Aromatic'], ['Loban', 'Religious'],
-  ['Guggul', 'Religious'], ['Camphor', 'Religious'], ['Chandan', 'Woody'], ['Cedar', 'Woody'],
-  ['Tulsi', 'Herbal'], ['Neem', 'Herbal'], ['Mint', 'Herbal'], ['Nag Champa', 'Aromatic'],
-]
-const SUFFIXES = ['Classic', 'Royal', 'Pure', 'Gold', 'Divine', 'Calm', 'Bliss', 'Signature']
-
-const seededRandom = (seed) => {
-  let s = seed
-  return () => {
-    s = (s * 9301 + 49297) % 233280
-    return s / 233280
-  }
-}
-
-const buildProducts = () => {
-  const rand = seededRandom(42)
-  const list = []
-  for (let i = 0; i < 186; i++) {
-    const seed = SEED_PRODUCTS[i]
-    if (seed) {
-      list.push({
-        id: i + 1,
-        ...seed,
-        description: `<p>${seed.short}</p>`,
-        status: 'Active',
-        image: '',
-        views: Math.round(300 + rand() * 750),
-      })
-      continue
-    }
-    const [scent, cat] = SCENTS[i % SCENTS.length]
-    const suffix = SUFFIXES[Math.floor(rand() * SUFFIXES.length)]
-    const price = Math.round((99 + rand() * 250) / 10) * 10 - 1
-    const reviews = Math.round(80 + rand() * 1400)
-    list.push({
-      id: i + 1,
-      name: `${scent} ${suffix}`,
-      short: `Handcrafted ${scent.toLowerCase()} incense for a peaceful home.`,
-      description: `<p>Handcrafted <b>${scent.toLowerCase()}</b> incense for a peaceful home.</p><ul><li>Slow burning</li><li>Natural ingredients</li></ul>`,
-      cat,
-      price,
-      discount: Math.round(rand() * 4) * 5 + 5,
-      stock: Math.round(rand() * 380),
-      rating: Math.round((4.2 + rand() * 0.7) * 10) / 10,
-      reviews,
-      status: i % 10 === 7 ? 'Inactive' : 'Active',
-      image: '',
-      views: Math.round(300 + rand() * 750),
-    })
-  }
-  return list
-}
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -274,7 +224,29 @@ const useOutsideClick = (ref, handler, active = true) => {
   }, [ref, handler, active])
 }
 
-const slug = (c) => String(c).toLowerCase()
+const slug = (c) => String(c || '').toLowerCase()
+
+const mapApiProduct = (p) => ({
+  id: p._id,
+  _id: p._id,
+  name: p.title || '',
+  short: stripHtml(p.description || '').slice(0, 60),
+  description: p.description || '',
+  cat: p.category?.name || 'Uncategorized',
+  categoryId: p.category?._id || p.category || '',
+  price: Number(p.price) || 0,
+  discount: Number(p.discount) || 0,
+  stock: Number(p.stock ?? 0),
+  minOrderQuantity: Number(p.minOrderQuantity ?? 1),
+  rating: Number(p.rating) || 0,
+  reviews: Number(p.reviews) || 0,
+  views: Number(p.views) || 0,
+  status: p.status === 'Inactive' ? 'Inactive' : 'Active',
+  isBestSeller: Boolean(p.isBestSeller),
+  image:
+    Array.isArray(p.images) && p.images[0] ? resolveMediaUrl(p.images[0]) : '',
+  raw: p,
+})
 
 /* ------------------------------------------------------------------ */
 /*  Custom dropdown                                                    */
@@ -330,90 +302,6 @@ const ProductManageDropdown = ({ value, options, onChange, className = '', ariaL
 }
 
 /* ------------------------------------------------------------------ */
-/*  Rich text editor (description)                                     */
-/* ------------------------------------------------------------------ */
-const EDITOR_TOOLS = [
-  { cmd: 'bold', label: <b>B</b>, title: 'Bold' },
-  { cmd: 'italic', label: <i>I</i>, title: 'Italic' },
-  { cmd: 'underline', label: <u>U</u>, title: 'Underline' },
-  { sep: true },
-  { cmd: 'insertUnorderedList', label: '• List', title: 'Bullet list' },
-  { cmd: 'insertOrderedList', label: '1. List', title: 'Numbered list' },
-  { sep: true },
-  { cmd: 'justifyLeft', label: 'Left', title: 'Align left' },
-  { cmd: 'justifyCenter', label: 'Center', title: 'Align center' },
-  { sep: true },
-  { cmd: 'undo', label: 'Undo', title: 'Undo' },
-  { cmd: 'redo', label: 'Redo', title: 'Redo' },
-  { cmd: 'removeFormat', label: 'Clear', title: 'Clear formatting' },
-]
-
-const ProductManageEditor = ({ value, onChange, invalid }) => {
-  const ref = useRef(null)
-
-  useEffect(() => {
-    if (ref.current) ref.current.innerHTML = sanitizeHtml(value)
-    // set the initial html only once; the editor owns its content afterwards
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const sync = () => {
-    if (!ref.current) return
-    const empty = !ref.current.textContent.trim() && !ref.current.querySelector('li')
-    onChange(empty ? '' : ref.current.innerHTML)
-  }
-
-  const run = (cmd) => {
-    ref.current.focus()
-    document.execCommand(cmd, false, null)
-    sync()
-  }
-
-  const onPaste = (e) => {
-    e.preventDefault()
-    const text = e.clipboardData.getData('text/plain')
-    document.execCommand('insertText', false, text)
-  }
-
-  return (
-    <div className={`ProductManage-editor ${invalid ? 'is-invalid' : ''}`}>
-      <div className="ProductManage-editorToolbar" role="toolbar" aria-label="Text formatting">
-        {EDITOR_TOOLS.map((t, i) =>
-          t.sep ? (
-            <span key={`sep-${i}`} className="ProductManage-editorSep" />
-          ) : (
-            <button
-              key={t.cmd}
-              type="button"
-              className="ProductManage-editorBtn"
-              title={t.title}
-              aria-label={t.title}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => run(t.cmd)}
-            >
-              {t.label}
-            </button>
-          )
-        )}
-      </div>
-      <div
-        ref={ref}
-        className="ProductManage-editorBody"
-        contentEditable
-        suppressContentEditableWarning
-        role="textbox"
-        aria-multiline="true"
-        aria-label="Product description"
-        data-placeholder="Write a short description of this product..."
-        onInput={sync}
-        onBlur={sync}
-        onPaste={onPaste}
-      />
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
 /*  Modal shell                                                        */
 /* ------------------------------------------------------------------ */
 const ProductManageModal = ({ title, subtitle, onClose, children, footer, size = 'md' }) => {
@@ -463,229 +351,6 @@ const ProductManageThumb = ({ product, large = false }) => (
 )
 
 /* ------------------------------------------------------------------ */
-/*  Add / Edit form                                                    */
-/* ------------------------------------------------------------------ */
-const EMPTY_FORM = {
-  name: '',
-  cat: 'Premium',
-  price: '',
-  discount: '0',
-  stock: '',
-  status: 'Active',
-  image: '',
-  description: '',
-}
-
-const ProductManageForm = ({ product, onSave, onClose }) => {
-  const isEdit = Boolean(product)
-  const [form, setForm] = useState(
-    product
-      ? {
-          name: product.name,
-          cat: product.cat,
-          price: String(product.price),
-          discount: String(product.discount),
-          stock: String(product.stock),
-          status: product.status,
-          image: product.image,
-          description: product.description,
-        }
-      : EMPTY_FORM
-  )
-  const [errors, setErrors] = useState({})
-  const fileRef = useRef(null)
-
-  const set = (key, val) => {
-    setForm((f) => ({ ...f, [key]: val }))
-    setErrors((e) => ({ ...e, [key]: undefined }))
-  }
-
-  const onFile = (e) => {
-    const file = e.target.files && e.target.files[0]
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      setErrors((er) => ({ ...er, image: 'Please choose an image file.' }))
-      return
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setErrors((er) => ({ ...er, image: 'Image must be smaller than 2 MB.' }))
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = () => set('image', reader.result)
-    reader.readAsDataURL(file)
-  }
-
-  const validate = () => {
-    const er = {}
-    if (!form.name.trim()) er.name = 'Enter a product name.'
-    if (!form.price || Number(form.price) <= 0) er.price = 'Enter a price above 0.'
-    if (form.discount === '' || Number(form.discount) < 0 || Number(form.discount) > 90) er.discount = 'Use 0 to 90.'
-    if (form.stock === '' || Number(form.stock) < 0) er.stock = 'Enter stock of 0 or more.'
-    if (!stripHtml(form.description)) er.description = 'Add a short description.'
-    setErrors(er)
-    return Object.keys(er).length === 0
-  }
-
-  const submit = (e) => {
-    e.preventDefault()
-    if (!validate()) return
-    onSave({
-      ...form,
-      name: form.name.trim(),
-      price: Number(form.price),
-      discount: Number(form.discount),
-      stock: Number(form.stock),
-      description: sanitizeHtml(form.description),
-    })
-  }
-
-  const finalPrice = form.price ? Math.round(Number(form.price) * (1 - (Number(form.discount) || 0) / 100)) : null
-
-  return (
-    <ProductManageModal
-      size="lg"
-      title={isEdit ? 'Edit Product' : 'Add New Product'}
-      subtitle={isEdit ? 'Update the details and save your changes.' : 'Fill in the details to add a product to your catalog.'}
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="ProductManage-btn is-ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" form="ProductManage-form" className="ProductManage-btn is-gold">
-            {isEdit ? 'Save changes' : 'Add product'}
-          </button>
-        </>
-      }
-    >
-      <form id="ProductManage-form" className="ProductManage-form" onSubmit={submit} noValidate>
-        <div className="ProductManage-field is-full">
-          <label className="ProductManage-label">Product image</label>
-          <div className="ProductManage-upload">
-            <ProductManageThumb product={{ ...form, name: form.name || 'Preview' }} large />
-            <div className="ProductManage-uploadInfo">
-              <div className="ProductManage-uploadActions">
-                <button type="button" className="ProductManage-btn is-outline is-sm" onClick={() => fileRef.current.click()}>
-                  <ProductManageIcon name="upload" size={16} />
-                  {form.image ? 'Change image' : 'Upload image'}
-                </button>
-                {form.image && (
-                  <button type="button" className="ProductManage-btn is-ghost is-sm" onClick={() => set('image', '')}>
-                    Remove
-                  </button>
-                )}
-              </div>
-              <p className="ProductManage-hint">PNG or JPG, up to 2 MB.</p>
-              {errors.image && <p className="ProductManage-error">{errors.image}</p>}
-            </div>
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
-          </div>
-        </div>
-
-        <div className="ProductManage-field is-full">
-          <label className="ProductManage-label" htmlFor="ProductManage-name">Product name</label>
-          <input
-            id="ProductManage-name"
-            className={`ProductManage-input ${errors.name ? 'is-invalid' : ''}`}
-            value={form.name}
-            onChange={(e) => set('name', e.target.value)}
-            placeholder="e.g. Sandalwood Premium"
-            maxLength={60}
-          />
-          {errors.name && <p className="ProductManage-error">{errors.name}</p>}
-        </div>
-
-        <div className="ProductManage-field">
-          <label className="ProductManage-label">Category</label>
-          <ProductManageDropdown
-            className="is-form"
-            value={form.cat}
-            onChange={(v) => set('cat', v)}
-            options={CATEGORIES.map((c) => ({ value: c, label: c }))}
-            ariaLabel="Category"
-          />
-        </div>
-
-        <div className="ProductManage-field">
-          <label className="ProductManage-label">Status</label>
-          <div className="ProductManage-segment" role="group" aria-label="Status">
-            {['Active', 'Inactive'].map((s) => (
-              <button
-                key={s}
-                type="button"
-                className={`ProductManage-segmentBtn ${form.status === s ? 'is-on' : ''}`}
-                aria-pressed={form.status === s}
-                onClick={() => set('status', s)}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="ProductManage-field">
-          <label className="ProductManage-label" htmlFor="ProductManage-price">Price (₹)</label>
-          <input
-            id="ProductManage-price"
-            type="number"
-            min="0"
-            className={`ProductManage-input ${errors.price ? 'is-invalid' : ''}`}
-            value={form.price}
-            onChange={(e) => set('price', e.target.value)}
-            placeholder="199"
-          />
-          {errors.price && <p className="ProductManage-error">{errors.price}</p>}
-        </div>
-
-        <div className="ProductManage-field">
-          <label className="ProductManage-label" htmlFor="ProductManage-discount">Discount (%)</label>
-          <input
-            id="ProductManage-discount"
-            type="number"
-            min="0"
-            max="90"
-            className={`ProductManage-input ${errors.discount ? 'is-invalid' : ''}`}
-            value={form.discount}
-            onChange={(e) => set('discount', e.target.value)}
-            placeholder="10"
-          />
-          {errors.discount ? (
-            <p className="ProductManage-error">{errors.discount}</p>
-          ) : (
-            finalPrice !== null && <p className="ProductManage-hint">Customers pay {formatPrice(finalPrice)}</p>
-          )}
-        </div>
-
-        <div className="ProductManage-field is-full">
-          <label className="ProductManage-label" htmlFor="ProductManage-stock">Stock</label>
-          <input
-            id="ProductManage-stock"
-            type="number"
-            min="0"
-            className={`ProductManage-input ${errors.stock ? 'is-invalid' : ''}`}
-            value={form.stock}
-            onChange={(e) => set('stock', e.target.value)}
-            placeholder="250"
-          />
-          {errors.stock && <p className="ProductManage-error">{errors.stock}</p>}
-        </div>
-
-        <div className="ProductManage-field is-full">
-          <label className="ProductManage-label">Description</label>
-          <ProductManageEditor
-            value={form.description}
-            onChange={(html) => set('description', html)}
-            invalid={Boolean(errors.description)}
-          />
-          {errors.description && <p className="ProductManage-error">{errors.description}</p>}
-        </div>
-      </form>
-    </ProductManageModal>
-  )
-}
-
-/* ------------------------------------------------------------------ */
 /*  View modal                                                         */
 /* ------------------------------------------------------------------ */
 const ProductManageView = ({ product, onClose, onEdit }) => {
@@ -693,7 +358,7 @@ const ProductManageView = ({ product, onClose, onEdit }) => {
   return (
     <ProductManageModal
       title="Product Details"
-      subtitle={`Product ID #${String(product.id).padStart(4, '0')}`}
+      subtitle={`Product ID #${String(product.id).slice(-6).toUpperCase()}`}
       onClose={onClose}
       footer={
         <>
@@ -740,8 +405,8 @@ const ProductManageView = ({ product, onClose, onEdit }) => {
             <dd>{product.discount}%</dd>
           </div>
           <div className="ProductManage-detailItem">
-            <dt>In stock</dt>
-            <dd className={product.stock < 50 ? 'is-low' : ''}>{product.stock} units</dd>
+            <dt>Min order qty</dt>
+            <dd>{product.minOrderQuantity} units</dd>
           </div>
           <div className="ProductManage-detailItem">
             <dt>Total views</dt>
@@ -802,7 +467,15 @@ const ProductManageConfirm = ({ items, onCancel, onConfirm }) => {
 /*  Main component                                                     */
 /* ------------------------------------------------------------------ */
 const ProductManage = () => {
-  const [products, setProducts] = useState(buildProducts)
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  const [products, setProducts] = useState([])
+  const [categoryOptions, setCategoryOptions] = useState([
+    { value: 'All Categories', label: 'All Categories' },
+  ])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All Categories')
   const [status, setStatus] = useState('All Status')
@@ -812,10 +485,9 @@ const ProductManage = () => {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const [selected, setSelected] = useState(() => new Set())
-  const [modal, setModal] = useState(null) // {type:'add'|'edit'|'view'|'delete', ...}
+  const [modal, setModal] = useState(null) // {type:'view'|'delete', ...}
   const [toasts, setToasts] = useState([])
 
-  const nextId = useRef(1000)
   const filterRef = useRef(null)
   const selectAllRef = useRef(null)
   const closeFilter = useCallback(() => setFilterOpen(false), [])
@@ -827,6 +499,71 @@ const ProductManage = () => {
     setToasts((t) => [...t, { id, message, tone }])
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3000)
   }, [])
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true)
+      setLoadError('')
+      const [prodRes, catRes] = await Promise.all([
+        fetch(PRODUCTS_URL).then((r) => parseJsonResponse(r, 'Failed to fetch products')),
+        fetch(CATEGORIES_URL).then((r) => parseJsonResponse(r, 'Failed to fetch categories')),
+      ])
+      const prodData = Array.isArray(prodRes.data) ? prodRes.data : []
+      const catData = Array.isArray(catRes.data) ? catRes.data : []
+      setProducts(prodData.map(mapApiProduct))
+      setCategoryOptions([
+        { value: 'All Categories', label: 'All Categories' },
+        ...catData.map((c) => ({ value: c.name, label: c.name })),
+      ])
+    } catch (err) {
+      setLoadError(err?.message || 'Failed to load products')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      fetch(PRODUCTS_URL).then((r) => parseJsonResponse(r, 'Failed to fetch products')),
+      fetch(CATEGORIES_URL).then((r) => parseJsonResponse(r, 'Failed to fetch categories')),
+    ])
+      .then(([prodRes, catRes]) => {
+        if (!active) return
+        const prodData = Array.isArray(prodRes.data) ? prodRes.data : []
+        const catData = Array.isArray(catRes.data) ? catRes.data : []
+        setProducts(prodData.map(mapApiProduct))
+        setCategoryOptions([
+          { value: 'All Categories', label: 'All Categories' },
+          ...catData.map((c) => ({ value: c.name, label: c.name })),
+        ])
+        setLoadError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setLoadError(err?.message || 'Failed to load products')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const incomingToast = location.state?.toast
+    if (!incomingToast) return undefined
+    const timer = setTimeout(() => {
+      toast(incomingToast)
+      navigate(location.pathname, { replace: true, state: {} })
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [location.pathname, location.state, navigate, toast])
+
+  const openEditPage = (p) => {
+    navigate(`/products/add?id=${p._id}`, { state: { product: p.raw } })
+  }
 
   /* filtering + sorting */
   const filtered = useMemo(() => {
@@ -854,10 +591,6 @@ const ProductManage = () => {
   const currentPage = Math.min(page, totalPages)
   const startIdx = (currentPage - 1) * pageSize
   const rows = filtered.slice(startIdx, startIdx + pageSize)
-
-  useEffect(() => {
-    setPage(1)
-  }, [search, category, status, sort, lowStock, pageSize])
 
   /* stats */
   const stats = useMemo(() => {
@@ -890,51 +623,89 @@ const ProductManage = () => {
     })
 
   /* actions */
-  const toggleStatus = (p) => {
+  const toggleStatus = async (p) => {
     const next = p.status === 'Active' ? 'Inactive' : 'Active'
-    setProducts((list) => list.map((x) => (x.id === p.id ? { ...x, status: next } : x)))
-    toast(`${p.name} is now ${next.toLowerCase()}`)
-  }
-
-  const bulkStatus = (next) => {
-    setProducts((list) => list.map((x) => (selected.has(x.id) ? { ...x, status: next } : x)))
-    toast(`${selected.size} product${selected.size > 1 ? 's' : ''} set to ${next.toLowerCase()}`)
-    setSelected(new Set())
-  }
-
-  const saveProduct = (data) => {
-    if (modal && modal.type === 'edit') {
-      const id = modal.product.id
+    try {
+      const res = await fetch(`${PRODUCTS_URL}/${p._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: next }),
+      })
+      const result = await parseJsonResponse(res, 'Failed to update product')
       setProducts((list) =>
-        list.map((x) => (x.id === id ? { ...x, ...data, short: stripHtml(data.description).slice(0, 48) + '...' } : x))
+        list.map((x) => (x.id === p.id ? mapApiProduct(result.data) : x))
       )
-      toast(`${data.name} updated`)
-    } else {
-      nextId.current += 1
-      const created = {
-        ...data,
-        id: nextId.current,
-        short: stripHtml(data.description).slice(0, 48) + '...',
-        rating: 0,
-        reviews: 0,
-        views: 0,
-      }
-      setProducts((list) => [created, ...list])
-      toast(`${data.name} added to your catalog`)
+      toast(`${p.name} is now ${next.toLowerCase()}`)
+    } catch (err) {
+      toast(err?.message || 'Failed to update status', 'danger')
     }
-    setModal(null)
   }
 
-  const confirmDelete = () => {
-    const ids = new Set(modal.items.map((i) => i.id))
-    setProducts((list) => list.filter((x) => !ids.has(x.id)))
-    setSelected((s) => {
-      const n = new Set(s)
-      ids.forEach((id) => n.delete(id))
-      return n
-    })
-    toast(ids.size === 1 ? `${modal.items[0].name} deleted` : `${ids.size} products deleted`, 'danger')
-    setModal(null)
+  const toggleBestSeller = async (p) => {
+    const next = !p.isBestSeller
+    try {
+      const res = await fetch(`${PRODUCTS_URL}/${p._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isBestSeller: next }),
+      })
+      const result = await parseJsonResponse(res, 'Failed to update best seller')
+      setProducts((list) =>
+        list.map((x) => (x.id === p.id ? mapApiProduct(result.data) : x))
+      )
+      toast(next ? `${p.name} marked as Best Seller` : `${p.name} removed from Best Sellers`)
+    } catch (err) {
+      toast(err?.message || 'Failed to update best seller', 'danger')
+    }
+  }
+
+  const bulkStatus = async (next) => {
+    const ids = Array.from(selected)
+    try {
+      const res = await fetch(`${PRODUCTS_URL}/bulk/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, status: next }),
+      })
+      await parseJsonResponse(res, 'Failed to update product status')
+      setProducts((list) =>
+        list.map((x) => (selected.has(x.id) ? { ...x, status: next } : x))
+      )
+      toast(`${ids.length} product${ids.length > 1 ? 's' : ''} set to ${next.toLowerCase()}`)
+      setSelected(new Set())
+    } catch (err) {
+      toast(err?.message || 'Failed to update status', 'danger')
+    }
+  }
+
+  const confirmDelete = async () => {
+    const ids = modal.items.map((i) => i._id)
+    try {
+      if (ids.length === 1) {
+        const res = await fetch(`${PRODUCTS_URL}/${ids[0]}`, {
+          method: 'DELETE',
+        })
+        await parseJsonResponse(res, 'Failed to delete product')
+      } else {
+        const res = await fetch(`${PRODUCTS_URL}/bulk/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids }),
+        })
+        await parseJsonResponse(res, 'Failed to delete products')
+      }
+      const idSet = new Set(ids)
+      setProducts((list) => list.filter((x) => !idSet.has(x.id)))
+      setSelected((s) => {
+        const n = new Set(s)
+        ids.forEach((id) => n.delete(id))
+        return n
+      })
+      toast(ids.length === 1 ? `${modal.items[0].name} deleted` : `${ids.length} products deleted`, 'danger')
+      setModal(null)
+    } catch (err) {
+      toast(err?.message || 'Failed to delete product', 'danger')
+    }
   }
 
   const filterCount = (sort !== 'featured' ? 1 : 0) + (lowStock ? 1 : 0)
@@ -970,7 +741,7 @@ const ProductManage = () => {
             <p className="ProductManage-subtitle">View, edit and manage your product catalog.</p>
           </div>
         </div>
-        <button type="button" className="ProductManage-btn is-gold is-lg" onClick={() => setModal({ type: 'add' })}>
+        <button type="button" className="ProductManage-btn is-gold is-lg" onClick={() => navigate('/products/add')}>
           <ProductManageIcon name="plus" size={18} />
           Add New Product
         </button>
@@ -1004,7 +775,10 @@ const ProductManage = () => {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
             placeholder="Search products..."
             aria-label="Search products"
           />
@@ -1013,14 +787,20 @@ const ProductManage = () => {
         <ProductManageDropdown
           className="is-toolbar"
           value={category}
-          onChange={setCategory}
-          options={CATEGORY_FILTER_OPTIONS}
+          onChange={(v) => {
+            setCategory(v)
+            setPage(1)
+          }}
+          options={categoryOptions}
           ariaLabel="Filter by category"
         />
         <ProductManageDropdown
           className="is-toolbar"
           value={status}
-          onChange={setStatus}
+          onChange={(v) => {
+            setStatus(v)
+            setPage(1)
+          }}
           options={STATUS_FILTER_OPTIONS}
           ariaLabel="Filter by status"
         />
@@ -1043,13 +823,23 @@ const ProductManage = () => {
               <ProductManageDropdown
                 className="is-form"
                 value={sort}
-                onChange={setSort}
+                onChange={(v) => {
+                  setSort(v)
+                  setPage(1)
+                }}
                 options={SORT_OPTIONS}
                 ariaLabel="Sort products"
                 align="right"
               />
               <label className="ProductManage-check">
-                <input type="checkbox" checked={lowStock} onChange={(e) => setLowStock(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={lowStock}
+                  onChange={(e) => {
+                    setLowStock(e.target.checked)
+                    setPage(1)
+                  }}
+                />
                 <span className="ProductManage-checkBox" />
                 <span>Only products with stock below 100</span>
               </label>
@@ -1122,6 +912,7 @@ const ProductManage = () => {
                 <th>Discount</th>
                 <th>Stock</th>
                 <th>Status</th>
+                <th>Best Seller</th>
                 <th>Rating</th>
                 <th className="ProductManage-colActions">Actions</th>
               </tr>
@@ -1167,6 +958,20 @@ const ProductManage = () => {
                       <span className="ProductManage-switchText">{p.status}</span>
                     </button>
                   </td>
+                  <td data-label="Best Seller">
+                    <button
+                      type="button"
+                      className={`ProductManage-switch is-bestseller ${p.isBestSeller ? 'is-on' : ''}`}
+                      role="switch"
+                      aria-checked={p.isBestSeller}
+                      aria-label={`${p.name} best seller`}
+                      onClick={() => toggleBestSeller(p)}
+                      title={p.isBestSeller ? 'Marked as Best Seller — click to turn off' : 'Click to mark as Best Seller'}
+                    >
+                      <span className="ProductManage-switchKnob" />
+                      <span className="ProductManage-switchText">{p.isBestSeller ? 'Yes' : 'No'}</span>
+                    </button>
+                  </td>
                   <td data-label="Rating" className="ProductManage-rating">
                     {p.reviews ? (
                       <>
@@ -1180,7 +985,7 @@ const ProductManage = () => {
                   </td>
                   <td className="ProductManage-cellActions">
                     <div className="ProductManage-actions">
-                      <button type="button" className="ProductManage-action is-edit" title="Edit" aria-label={`Edit ${p.name}`} onClick={() => setModal({ type: 'edit', product: p })}>
+                      <button type="button" className="ProductManage-action is-edit" title="Edit" aria-label={`Edit ${p.name}`} onClick={() => openEditPage(p)}>
                         <ProductManageIcon name="edit" size={16} />
                       </button>
                       <button type="button" className="ProductManage-action is-view" title="View" aria-label={`View ${p.name}`} onClick={() => setModal({ type: 'view', product: p })}>
@@ -1196,16 +1001,39 @@ const ProductManage = () => {
             </tbody>
           </table>
 
-          {rows.length === 0 && (
+          {loading ? (
+            <div className="ProductManage-empty">
+              <h3>Loading products...</h3>
+              <p>Fetching your catalog from the database.</p>
+            </div>
+          ) : loadError ? (
+            <div className="ProductManage-empty">
+              <h3>Could not load products</h3>
+              <p>{loadError}</p>
+              <button type="button" className="ProductManage-btn is-outline" onClick={loadData}>
+                Retry
+              </button>
+            </div>
+          ) : rows.length === 0 && (
             <div className="ProductManage-empty">
               <div className="ProductManage-emptyIcon">
                 <ProductManageIcon name="search" size={28} />
               </div>
               <h3>No products found</h3>
-              <p>Try a different search or clear your filters.</p>
-              <button type="button" className="ProductManage-btn is-outline" onClick={resetAll}>
-                Clear filters
-              </button>
+              <p>
+                {products.length === 0
+                  ? 'No products saved in database yet.'
+                  : 'Try a different search or clear your filters.'}
+              </p>
+              {products.length === 0 ? (
+                <button type="button" className="ProductManage-btn is-gold" onClick={() => navigate('/products/add')}>
+                  Add New Product
+                </button>
+              ) : (
+                <button type="button" className="ProductManage-btn is-outline" onClick={resetAll}>
+                  Clear filters
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1221,7 +1049,10 @@ const ProductManage = () => {
             <ProductManageDropdown
               className="is-mini"
               value={pageSize}
-              onChange={setPageSize}
+              onChange={(v) => {
+                setPageSize(v)
+                setPage(1)
+              }}
               options={PAGE_SIZE_OPTIONS}
               ariaLabel="Rows per page"
               align="right"
@@ -1266,11 +1097,15 @@ const ProductManage = () => {
       </div>
 
       {/* Modals */}
-      {modal && (modal.type === 'add' || modal.type === 'edit') && (
-        <ProductManageForm product={modal.type === 'edit' ? modal.product : null} onSave={saveProduct} onClose={closeModal} />
-      )}
       {modal && modal.type === 'view' && (
-        <ProductManageView product={modal.product} onClose={closeModal} onEdit={(p) => setModal({ type: 'edit', product: p })} />
+        <ProductManageView
+          product={modal.product}
+          onClose={closeModal}
+          onEdit={(p) => {
+            closeModal()
+            openEditPage(p)
+          }}
+        />
       )}
       {modal && modal.type === 'delete' && (
         <ProductManageConfirm items={modal.items} onCancel={closeModal} onConfirm={confirmDelete} />

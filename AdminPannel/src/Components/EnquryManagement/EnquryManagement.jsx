@@ -1,5 +1,58 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import './EnquryManagement.css'
+
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+const ENQUIRIES_URL = `${API_URL}/enquiries`
+
+const parseJsonResponse = async (res, fallbackMessage) => {
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.message || fallbackMessage)
+  }
+  return data
+}
+
+const mapApiEnquiry = (e) => ({
+  id: e._id,
+  enquiryNo: e.enquiryNo,
+  name: e.name || '',
+  email: e.email || '',
+  mobile: e.mobile || '',
+  subject: e.subject || '',
+  message: e.message || '',
+  category: e.category || 'Other',
+  status: e.status || 'Pending',
+  reply: e.reply || '',
+  ts: e.createdAt ? new Date(e.createdAt).getTime() : Date.now(),
+})
+
+const fetchEnquiriesFromApi = async (range, filters = {}) => {
+  const params = new URLSearchParams()
+  if (range) params.set('range', range)
+  if (filters.search && filters.search.trim()) {
+    params.set('search', filters.search.trim())
+  }
+  if (filters.status && filters.status !== 'All Status') {
+    params.set('status', filters.status)
+  }
+  if (filters.category && filters.category !== 'All Categories') {
+    params.set('category', filters.category)
+  }
+  if (filters.date?.preset && filters.date.preset !== 'all') {
+    params.set('datePreset', filters.date.preset)
+    if (filters.date.preset === 'custom') {
+      if (filters.date.from) params.set('from', filters.date.from)
+      if (filters.date.to) params.set('to', filters.date.to)
+    }
+  }
+  const qs = params.toString()
+  const res = await fetch(`${ENQUIRIES_URL}${qs ? `?${qs}` : ''}`)
+  const result = await parseJsonResponse(res, 'Failed to fetch enquiries')
+  return {
+    enquiries: Array.isArray(result.data) ? result.data.map(mapApiEnquiry) : [],
+    stats: result.stats || { total: 0, resolved: 0, pending: 0, today: 0 },
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /*  Icons                                                              */
@@ -132,6 +185,7 @@ const STATUS_OPTIONS = [{ value: ALL_STATUS, label: ALL_STATUS }, ...STATUSES.ma
 const CATEGORY_OPTIONS = [{ value: ALL_CATEGORY, label: ALL_CATEGORY }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]
 const FORM_CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c, label: c }))
 const RANGE_OPTIONS = [
+  { value: 'all', label: 'All Time' },
   { value: '7', label: 'Last 7 Days' },
   { value: '30', label: 'Last 30 Days' },
   { value: '90', label: 'Last 90 Days' },
@@ -151,116 +205,28 @@ const DATE_PRESETS = [
 const DEFAULT_DATE = { preset: 'all', from: '', to: '' }
 const DEFAULT_FILTERS = { search: '', status: ALL_STATUS, category: ALL_CATEGORY, date: DEFAULT_DATE }
 
-const TREND = {
-  7: { total: 10.2, resolved: 9.1, pending: 5.6, today: 14.0 },
-  30: { total: 14.6, resolved: 12.1, pending: 8.3, today: 20.0 },
-  90: { total: 17.9, resolved: 15.4, pending: 10.7, today: 22.5 },
-}
-
-const SUBJECTS = {
-  Product: ['Product availability for Sandalwood Premium', 'Ingredients in Rose Fragrance sticks', 'Is Lavender Premium sold in 100g packs?', 'Product information for Nag Champa', 'Difference between Chandan and Oud'],
-  Discount: ['Bulk order discount?', 'Festival offer eligibility', 'Coupon code is not applying', 'Wholesale pricing for 50 packs'],
-  Shipping: ['Shipping details for my order', 'Delivery time to Cuttack', 'Can I change my delivery address?', 'Tracking has not updated'],
-  Return: ['Return policy?', 'Damaged pack received', 'Wrong fragrance delivered', 'Refund status for my order'],
-  Payment: ['Payment deducted but order failed', 'UPI payment did not go through', 'GST invoice needed', 'Is cash on delivery available?'],
-  Other: ['Become a distributor', 'Feedback on the website', 'Collaboration request', 'Store visit timings'],
-}
-
-const MESSAGES = {
-  Product: 'Hello, I would like to know more about this product, including stock, pack sizes and how long a pack usually lasts. Please share the details.',
-  Discount: 'Hi team, I plan to place a larger order for a family function. Could you tell me if any discount or offer applies and how I can claim it?',
-  Shipping: 'Hello, I need help with the delivery of my order. Please let me know the expected date and whether the address can still be updated.',
-  Return: 'Hi, I have an issue with my recent order and would like to know the return or replacement steps and how long the refund takes.',
-  Payment: 'Hello, I ran into a problem while paying for my order. Please check the payment and confirm the status of the order.',
-  Other: 'Hello, I would like to get in touch with the team about a general question. Please let me know who I can speak to.',
-}
-
-const FIRST_NAMES = ['Rahul', 'Priya', 'Amit', 'Sneha', 'Rohit', 'Ananya', 'Vikram', 'Neha', 'Arjun', 'Pooja', 'Sanjay', 'Kavya', 'Manish', 'Divya', 'Suresh', 'Ritu', 'Deepak', 'Meera', 'Nikhil', 'Isha', 'Soumya', 'Biswajit', 'Smruti', 'Debasis']
-const LAST_NAMES = ['Sharma', 'Das', 'Kumar', 'Patel', 'Kapoor', 'Mishra', 'Singh', 'Nayak', 'Gupta', 'Mohanty', 'Verma', 'Panda', 'Reddy', 'Joshi', 'Behera', 'Rao']
-
-const DAY = 86400000
-const MIN = 60000
-const TOTAL = 482
-const TODAY_COUNT = 24
-
-const seededRandom = (seed) => {
-  let s = seed
-  return () => {
-    s = (s * 9301 + 49297) % 233280
-    return s / 233280
-  }
-}
-
-const shuffle = (arr, rand) => {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1))
-    ;[arr[i], arr[j]] = [arr[j], arr[i]]
-  }
-  return arr
-}
-
-const replyFor = (name) =>
-  `<p>Hi ${name.split(' ')[0]},</p><p>Thank you for contacting us. We have looked into your enquiry and sorted it out. Please write back if you need anything else.</p>`
-
-/* 482 enquiries: 356 resolved · 98 pending · 28 in progress · 24 today */
-const buildEnquiries = (now) => {
-  const rand = seededRandom(23)
-  const todayStart = new Date(now).setHours(0, 0, 0, 0)
-  const span = Math.max(now - todayStart, 30 * MIN)
-  const fixed = [
-    { name: 'Rahul Sharma', email: 'rahul@gmail.com', category: 'Product', subject: SUBJECTS.Product[0], status: 'Resolved' },
-    { name: 'Priya Das', email: 'priya@gmail.com', category: 'Discount', subject: SUBJECTS.Discount[0], status: 'Pending' },
-    { name: 'Amit Kumar', email: 'amit@gmail.com', category: 'Shipping', subject: SUBJECTS.Shipping[0], status: 'Resolved' },
-    { name: 'Sneha Patel', email: 'sneha@gmail.com', category: 'Return', subject: SUBJECTS.Return[0], status: 'In Progress' },
-    { name: 'Deepak Mishra', email: 'deepak@gmail.com', category: 'Product', subject: SUBJECTS.Product[3], status: 'Pending' },
-  ]
-  const pool = shuffle([...Array(354).fill('Resolved'), ...Array(96).fill('Pending'), ...Array(27).fill('In Progress')], rand)
-  const gap = (29 * DAY) / (TOTAL - TODAY_COUNT + 1)
-
-  const list = []
-  for (let i = 0; i < TOTAL; i++) {
-    const ts =
-      i < TODAY_COUNT
-        ? Math.max(todayStart, now - ((i + rand() * 0.6) / TODAY_COUNT) * span)
-        : todayStart - (i - TODAY_COUNT + 1) * gap + (rand() - 0.5) * gap * 0.6
-    const base = fixed[i]
-    let item
-    if (base) {
-      item = { ...base, mobile: String(9000000000 + Math.floor(rand() * 99999999)) }
-    } else {
-      const first = FIRST_NAMES[Math.floor(rand() * FIRST_NAMES.length)]
-      const last = LAST_NAMES[Math.floor(rand() * LAST_NAMES.length)]
-      const roll = rand()
-      const category = roll < 0.3 ? 'Product' : roll < 0.48 ? 'Discount' : roll < 0.68 ? 'Shipping' : roll < 0.82 ? 'Return' : roll < 0.94 ? 'Payment' : 'Other'
-      const subjects = SUBJECTS[category]
-      item = {
-        name: `${first} ${last}`,
-        email: `${first}.${last}${i + 1}@gmail.com`.toLowerCase(),
-        mobile: String(6 + Math.floor(rand() * 4)) + String(Math.floor(rand() * 1e9)).padStart(9, '0'),
-        category,
-        subject: subjects[Math.floor(rand() * subjects.length)],
-        status: pool[i - fixed.length],
-      }
-    }
-    list.push({
-      ...item,
-      ts,
-      message: MESSAGES[item.category],
-      reply: item.status === 'Resolved' ? replyFor(item.name) : '',
-    })
-  }
-  return list.sort((a, b) => b.ts - a.ts).map((e, i) => ({ ...e, id: TOTAL - i }))
-}
-
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const pad = (n) => String(n).padStart(2, '0')
-const formatNumber = (n) => Number(n).toLocaleString('en-IN')
-const slug = (s) => String(s).toLowerCase().replace(/\s+/g, '-')
-const formatPhone = (m) => `+91 ${m.slice(0, 5)} ${m.slice(5)}`
-const enquiryCode = (id) => `ENQ-${String(id).padStart(4, '0')}`
+const formatNumber = (n) => Number(n || 0).toLocaleString('en-IN')
+const slug = (s) => String(s || '').toLowerCase().replace(/\s+/g, '-')
+const formatPhone = (m) => {
+  const raw = String(m || '').trim()
+  if (!raw) return 'Not provided'
+  if (/^\d{10}$/.test(raw)) return `+91 ${raw.slice(0, 5)} ${raw.slice(5)}`
+  return raw
+}
+const enquiryCode = (item) => {
+  if (item && typeof item === 'object') {
+    if (Number.isFinite(Number(item.enquiryNo)) && Number(item.enquiryNo) > 0) {
+      return `ENQ-${String(item.enquiryNo).padStart(4, '0')}`
+    }
+    return `ENQ-${String(item.id || '').slice(-6).toUpperCase()}`
+  }
+  return `ENQ-${String(item || '').slice(-6).toUpperCase()}`
+}
 const localIso = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
 const formatDate = (ts) => {
@@ -274,6 +240,8 @@ const formatTime = (ts) => {
   return `${pad(h % 12 || 12)}:${pad(d.getMinutes())} ${h >= 12 ? 'PM' : 'AM'}`
 }
 
+const MIN = 60000
+
 const timeAgo = (ts, now) => {
   const diff = Math.max(0, now - ts)
   const mins = Math.floor(diff / MIN)
@@ -285,40 +253,18 @@ const timeAgo = (ts, now) => {
 }
 
 const initials = (name) =>
-  name
+  String(name || '?')
     .split(' ')
     .filter(Boolean)
     .map((w) => w[0])
     .slice(0, 2)
     .join('')
-    .toUpperCase()
-const tone = (name) => [...name].reduce((s, c) => s + c.charCodeAt(0), 0) % 6
+    .toUpperCase() || '?'
+const tone = (name) => [...String(name || '')].reduce((s, c) => s + c.charCodeAt(0), 0) % 6
 
-const parseInputDate = (v, end = false) => new Date(`${v}T${end ? '23:59:59.999' : '00:00:00'}`).getTime()
 const shortDate = (v) => {
   const d = new Date(`${v}T00:00:00`)
   return `${pad(d.getDate())} ${MONTHS[d.getMonth()]}`
-}
-
-const dateBounds = (date, now) => {
-  const todayStart = new Date(now).setHours(0, 0, 0, 0)
-  switch (date.preset) {
-    case 'today':
-      return [todayStart, Infinity]
-    case 'yesterday':
-      return [todayStart - DAY, todayStart]
-    case '7':
-    case '30':
-      return [now - Number(date.preset) * DAY, Infinity]
-    case 'custom': {
-      let lo = date.from ? parseInputDate(date.from) : 0
-      let hi = date.to ? parseInputDate(date.to, true) : Infinity
-      if (date.from && date.to && lo > hi) [lo, hi] = [parseInputDate(date.to), parseInputDate(date.from, true)]
-      return [lo, hi]
-    }
-    default:
-      return [0, Infinity]
-  }
 }
 
 const pageList = (current, total) => {
@@ -357,7 +303,7 @@ const useOutsideClick = (ref, handler, active = true) => {
 
 const downloadCsv = (list) => {
   const head = ['Enquiry ID', 'Name', 'Email', 'Mobile', 'Subject', 'Category', 'Status', 'Date', 'Time']
-  const rows = list.map((e) => [enquiryCode(e.id), e.name, e.email, formatPhone(e.mobile), e.subject, e.category, e.status, formatDate(e.ts), formatTime(e.ts)])
+  const rows = list.map((e) => [enquiryCode(e), e.name, e.email, formatPhone(e.mobile), e.subject, e.category, e.status, formatDate(e.ts), formatTime(e.ts)])
   const csv = [head, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
@@ -432,7 +378,7 @@ const EnquryManagementDateRange = ({ value, onChange }) => {
   if (value.preset === 'custom' && (value.from || value.to)) {
     label = `${value.from ? shortDate(value.from) : 'Start'} – ${value.to ? shortDate(value.to) : 'Today'}`
   } else if (value.preset !== 'all' && value.preset !== 'custom') {
-    label = DATE_PRESETS.find((p) => p.value === value.preset).label
+    label = DATE_PRESETS.find((p) => p.value === value.preset)?.label || 'All Time'
   }
   const todayIso = localIso()
 
@@ -634,7 +580,7 @@ const EnquryManagementView = ({ enquiry, onClose, onEdit, onResolve }) => {
   return (
     <EnquryManagementModal
       size="lg"
-      title={`Enquiry ${enquiryCode(enquiry.id)}`}
+      title={`Enquiry ${enquiryCode(enquiry)}`}
       subtitle={`Received on ${formatDate(enquiry.ts)} at ${formatTime(enquiry.ts)}`}
       onClose={onClose}
       footer={
@@ -706,44 +652,60 @@ const EnquryManagementEdit = ({ enquiry, onSave, onClose }) => {
     reply: enquiry.reply,
   })
   const [errors, setErrors] = useState({})
+  const [submitting, setSubmitting] = useState(false)
+  const [serverError, setServerError] = useState('')
 
   const set = (key, val) => {
     setForm((f) => ({ ...f, [key]: val }))
     setErrors((e) => ({ ...e, [key]: undefined }))
+    setServerError('')
   }
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     const er = {}
     if (form.subject.trim().length < 3) er.subject = 'Enter a subject.'
     setErrors(er)
     if (Object.keys(er).length) return
-    onSave(enquiry.id, {
-      subject: form.subject.trim(),
-      category: form.category,
-      status: form.status,
-      reply: sanitizeHtml(form.reply),
-    })
+    try {
+      setSubmitting(true)
+      setServerError('')
+      await onSave(enquiry, {
+        subject: form.subject.trim(),
+        category: form.category,
+        status: form.status,
+        reply: sanitizeHtml(form.reply),
+      })
+    } catch (err) {
+      setServerError(err?.message || 'Failed to update enquiry')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
     <EnquryManagementModal
       size="lg"
       title={`Reply to ${enquiry.name}`}
-      subtitle={`${enquiryCode(enquiry.id)} · ${enquiry.email}`}
+      subtitle={`${enquiryCode(enquiry)} · ${enquiry.email}`}
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="EnquryManagement-btn is-outline" onClick={onClose}>
+          <button type="button" className="EnquryManagement-btn is-outline" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
-          <button type="submit" form="EnquryManagement-form" className="EnquryManagement-btn is-purple">
-            Save changes
+          <button type="submit" form="EnquryManagement-form" className="EnquryManagement-btn is-purple" disabled={submitting}>
+            {submitting ? 'Saving...' : 'Save changes'}
           </button>
         </>
       }
     >
       <form id="EnquryManagement-form" className="EnquryManagement-form" onSubmit={submit} noValidate>
+        {serverError && (
+          <div className="EnquryManagement-field is-full">
+            <p className="EnquryManagement-error">{serverError}</p>
+          </div>
+        )}
         <div className="EnquryManagement-field is-full">
           <label className="EnquryManagement-label">Status</label>
           <div className="EnquryManagement-choiceGrid" role="group" aria-label="Status">
@@ -843,8 +805,11 @@ const EnquryManagementConfirm = ({ items, onCancel, onConfirm }) => {
 /*  Main component                                                     */
 /* ------------------------------------------------------------------ */
 const EnquryManagement = () => {
-  const nowRef = useRef(Date.now())
-  const [enquiries, setEnquiries] = useState(() => buildEnquiries(nowRef.current))
+  const [nowTs, setNowTs] = useState(() => Date.now())
+  const [enquiries, setEnquiries] = useState([])
+  const [stats, setStats] = useState({ total: 0, resolved: 0, pending: 0, today: 0 })
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [range, setRange] = useState('30')
   const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [page, setPage] = useState(1)
@@ -854,7 +819,23 @@ const EnquryManagement = () => {
   const [toasts, setToasts] = useState([])
   const selectAllRef = useRef(null)
 
-  const setFilter = (patch) => setFilters((f) => ({ ...f, ...patch }))
+  const setFilter = (patch) => {
+    setFilters((f) => ({ ...f, ...patch }))
+    setPage(1)
+    setSelected(new Set())
+  }
+
+  const handleRangeChange = (nextRange) => {
+    setRange(nextRange)
+    setPage(1)
+    setSelected(new Set())
+  }
+
+  const handlePageSizeChange = (nextSize) => {
+    setPageSize(nextSize)
+    setPage(1)
+    setSelected(new Set())
+  }
 
   const toast = useCallback((message, type = 'success') => {
     const id = Date.now() + Math.random()
@@ -862,34 +843,44 @@ const EnquryManagement = () => {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3000)
   }, [])
 
-  /* enquiries inside the chosen dashboard period */
-  const inRange = useMemo(() => {
-    const cutoff = nowRef.current - Number(range) * DAY
-    return enquiries.filter((e) => e.ts >= cutoff)
-  }, [enquiries, range])
-
-  const stats = useMemo(() => {
-    const todayStart = new Date(nowRef.current).setHours(0, 0, 0, 0)
-    return {
-      total: inRange.length,
-      resolved: inRange.filter((e) => e.status === 'Resolved').length,
-      pending: inRange.filter((e) => e.status === 'Pending').length,
-      today: inRange.filter((e) => e.ts >= todayStart).length,
+  const loadEnquiries = useCallback(async (activeRange, activeFilters) => {
+    try {
+      setLoading(true)
+      setLoadError('')
+      const result = await fetchEnquiriesFromApi(activeRange, activeFilters)
+      setEnquiries(result.enquiries)
+      setStats(result.stats)
+      setNowTs(Date.now())
+    } catch (err) {
+      setLoadError(err?.message || 'Failed to load enquiries')
+    } finally {
+      setLoading(false)
     }
-  }, [inRange])
+  }, [])
 
-  /* table filters – applied live */
-  const filtered = useMemo(() => {
-    const q = filters.search.trim().toLowerCase()
-    const [lo, hi] = dateBounds(filters.date, nowRef.current)
-    return inRange.filter((e) => {
-      if (filters.status !== ALL_STATUS && e.status !== filters.status) return false
-      if (filters.category !== ALL_CATEGORY && e.category !== filters.category) return false
-      if (e.ts < lo || e.ts >= hi) return false
-      if (q && !`${e.name} ${e.email} ${e.mobile} ${e.subject}`.toLowerCase().includes(q)) return false
-      return true
-    })
-  }, [inRange, filters])
+  useEffect(() => {
+    let active = true
+    fetchEnquiriesFromApi(range, filters)
+      .then((result) => {
+        if (!active) return
+        setEnquiries(result.enquiries)
+        setStats(result.stats)
+        setNowTs(Date.now())
+        setLoadError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setLoadError(err?.message || 'Failed to load enquiries')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [range, filters])
+
+  const filtered = enquiries
 
   const isDirty =
     filters.search !== '' || filters.status !== ALL_STATUS || filters.category !== ALL_CATEGORY || filters.date.preset !== 'all'
@@ -898,11 +889,6 @@ const EnquryManagement = () => {
   const currentPage = Math.min(page, totalPages)
   const startIdx = (currentPage - 1) * pageSize
   const rows = filtered.slice(startIdx, startIdx + pageSize)
-
-  useEffect(() => {
-    setPage(1)
-    setSelected(new Set())
-  }, [filters, range, pageSize])
 
   /* selection */
   const allOnPage = rows.length > 0 && rows.every((r) => selected.has(r.id))
@@ -930,42 +916,93 @@ const EnquryManagement = () => {
   /* filters */
   const resetFilters = () => {
     setFilters(DEFAULT_FILTERS)
+    setPage(1)
+    setSelected(new Set())
     toast('Filters cleared', 'info')
   }
 
-  const applyCard = (patch) => setFilters((f) => ({ ...f, status: ALL_STATUS, date: DEFAULT_DATE, ...patch }))
+  const applyCard = (patch) => {
+    setFilters((f) => ({ ...f, status: ALL_STATUS, date: DEFAULT_DATE, ...patch }))
+    setPage(1)
+    setSelected(new Set())
+  }
 
   /* actions */
   const closeModal = useCallback(() => setModal(null), [])
 
-  const saveEnquiry = (id, patch) => {
-    setEnquiries((list) => list.map((e) => (e.id === id ? { ...e, ...patch } : e)))
-    setModal(null)
-    toast(`${enquiryCode(id)} updated`)
-  }
-
-  const resolveOne = (enquiry) => {
-    setEnquiries((list) => list.map((e) => (e.id === enquiry.id ? { ...e, status: 'Resolved' } : e)))
-    setModal({ type: 'view', enquiry: { ...enquiry, status: 'Resolved' } })
-    toast(`${enquiryCode(enquiry.id)} marked resolved`)
-  }
-
-  const bulkStatus = (next) => {
-    setEnquiries((list) => list.map((e) => (selected.has(e.id) ? { ...e, status: next } : e)))
-    toast(`${formatNumber(selected.size)} enquir${selected.size > 1 ? 'ies' : 'y'} marked ${next.toLowerCase()}`)
-    setSelected(new Set())
-  }
-
-  const confirmDelete = () => {
-    const ids = new Set(modal.items.map((i) => i.id))
-    setEnquiries((list) => list.filter((e) => !ids.has(e.id)))
-    setSelected((s) => {
-      const n = new Set(s)
-      ids.forEach((id) => n.delete(id))
-      return n
+  const saveEnquiry = async (enquiry, patch) => {
+    const res = await fetch(`${ENQUIRIES_URL}/${enquiry.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
     })
-    toast(ids.size === 1 ? `${enquiryCode(modal.items[0].id)} deleted` : `${formatNumber(ids.size)} enquiries deleted`, 'danger')
+    const result = await parseJsonResponse(res, 'Failed to update enquiry')
+    const updated = mapApiEnquiry(result.data)
     setModal(null)
+    toast(`${enquiryCode(updated)} updated`)
+    await loadEnquiries(range, filters)
+  }
+
+  const resolveOne = async (enquiry) => {
+    try {
+      const res = await fetch(`${ENQUIRIES_URL}/${enquiry.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'Resolved' }),
+      })
+      const result = await parseJsonResponse(res, 'Failed to resolve enquiry')
+      const updated = mapApiEnquiry(result.data)
+      setModal({ type: 'view', enquiry: updated })
+      toast(`${enquiryCode(updated)} marked resolved`)
+      await loadEnquiries(range, filters)
+    } catch (err) {
+      toast(err?.message || 'Failed to resolve enquiry', 'danger')
+    }
+  }
+
+  const bulkStatus = async (next) => {
+    try {
+      const ids = Array.from(selected)
+      const res = await fetch(`${ENQUIRIES_URL}/bulk/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, status: next }),
+      })
+      await parseJsonResponse(res, 'Failed to update selected enquiries')
+      toast(`${formatNumber(ids.length)} enquir${ids.length > 1 ? 'ies' : 'y'} marked ${next.toLowerCase()}`)
+      setSelected(new Set())
+      await loadEnquiries(range, filters)
+    } catch (err) {
+      toast(err?.message || 'Failed to update selected enquiries', 'danger')
+    }
+  }
+
+  const confirmDelete = async () => {
+    try {
+      const ids = modal.items.map((i) => i.id)
+      if (ids.length === 1) {
+        const res = await fetch(`${ENQUIRIES_URL}/${ids[0]}`, { method: 'DELETE' })
+        await parseJsonResponse(res, 'Failed to delete enquiry')
+        toast(`${enquiryCode(modal.items[0])} deleted`, 'danger')
+      } else {
+        const res = await fetch(`${ENQUIRIES_URL}/bulk/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids }),
+        })
+        await parseJsonResponse(res, 'Failed to delete enquiries')
+        toast(`${formatNumber(ids.length)} enquiries deleted`, 'danger')
+      }
+      setSelected((s) => {
+        const n = new Set(s)
+        ids.forEach((id) => n.delete(id))
+        return n
+      })
+      setModal(null)
+      await loadEnquiries(range, filters)
+    } catch (err) {
+      toast(err?.message || 'Failed to delete enquiry', 'danger')
+    }
   }
 
   const exportEnquiries = () => {
@@ -978,13 +1015,12 @@ const EnquryManagement = () => {
     toast(`Exported ${formatNumber(list.length)} enquir${list.length > 1 ? 'ies' : 'y'} to CSV`)
   }
 
-  const trend = TREND[range]
   const noDate = filters.date.preset === 'all'
   const STAT_CARDS = [
-    { key: 'total', label: 'Total Enquiries', value: stats.total, trend: trend.total, icon: 'mail', active: filters.status === ALL_STATUS && noDate, apply: () => applyCard({}) },
-    { key: 'resolved', label: 'Resolved', value: stats.resolved, trend: trend.resolved, icon: 'checkCircle', active: filters.status === 'Resolved' && noDate, apply: () => applyCard({ status: 'Resolved' }) },
-    { key: 'pending', label: 'Pending', value: stats.pending, trend: trend.pending, icon: 'clock', active: filters.status === 'Pending' && noDate, apply: () => applyCard({ status: 'Pending' }) },
-    { key: 'today', label: "Today's Enquiries", value: stats.today, trend: trend.today, icon: 'star', active: filters.date.preset === 'today' && filters.status === ALL_STATUS, apply: () => applyCard({ date: { preset: 'today', from: '', to: '' } }) },
+    { key: 'total', label: 'Total Enquiries', value: stats.total, icon: 'mail', active: filters.status === ALL_STATUS && noDate, apply: () => applyCard({}) },
+    { key: 'resolved', label: 'Resolved', value: stats.resolved, icon: 'checkCircle', active: filters.status === 'Resolved' && noDate, apply: () => applyCard({ status: 'Resolved' }) },
+    { key: 'pending', label: 'Pending', value: stats.pending, icon: 'clock', active: filters.status === 'Pending' && noDate, apply: () => applyCard({ status: 'Pending' }) },
+    { key: 'today', label: "Today's Enquiries", value: stats.today, icon: 'star', active: filters.date.preset === 'today' && filters.status === ALL_STATUS, apply: () => applyCard({ date: { preset: 'today', from: '', to: '' } }) },
   ]
 
   return (
@@ -1001,7 +1037,7 @@ const EnquryManagement = () => {
         <EnquryManagementDropdown
           className="is-range"
           value={range}
-          onChange={setRange}
+          onChange={handleRangeChange}
           options={RANGE_OPTIONS}
           ariaLabel="Dashboard period"
           icon="calendar"
@@ -1027,7 +1063,6 @@ const EnquryManagement = () => {
               <span className="EnquryManagement-statLabel">{s.label}</span>
               <span className="EnquryManagement-statRow">
                 <strong className="EnquryManagement-statValue">{formatNumber(s.value)}</strong>
-                <span className="EnquryManagement-trend">↑ {s.trend}%</span>
               </span>
             </span>
           </button>
@@ -1125,7 +1160,7 @@ const EnquryManagement = () => {
                       <EnquryManagementAvatar name={e.name} />
                       <div className="EnquryManagement-personText">
                         <strong className="EnquryManagement-personName">{e.name}</strong>
-                        <small>{formatPhone(e.mobile)}</small>
+                        <small>{e.mobile ? formatPhone(e.mobile) : enquiryCode(e)}</small>
                       </div>
                     </div>
                   </td>
@@ -1145,7 +1180,7 @@ const EnquryManagement = () => {
                   </td>
                   <td data-label="Received" className="EnquryManagement-date">
                     <span>{formatDate(e.ts)}</span>
-                    <small>{timeAgo(e.ts, nowRef.current)}</small>
+                    <small>{timeAgo(e.ts, nowTs)}</small>
                   </td>
                   <td className="EnquryManagement-cellActions">
                     <div className="EnquryManagement-actions">
@@ -1165,16 +1200,41 @@ const EnquryManagement = () => {
             </tbody>
           </table>
 
-          {rows.length === 0 && (
+          {loading && rows.length === 0 && (
+            <div className="EnquryManagement-empty">
+              <div className="EnquryManagement-emptyIcon">
+                <EnquryManagementIcon name="clock" size={28} />
+              </div>
+              <h3>Loading enquiries...</h3>
+              <p>Fetching latest submissions from the database.</p>
+            </div>
+          )}
+
+          {!loading && loadError && rows.length === 0 && (
+            <div className="EnquryManagement-empty">
+              <div className="EnquryManagement-emptyIcon">
+                <EnquryManagementIcon name="warning" size={28} />
+              </div>
+              <h3>Unable to load enquiries</h3>
+              <p>{loadError}</p>
+              <button type="button" className="EnquryManagement-btn is-outline" onClick={() => loadEnquiries(range, filters)}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          {!loading && !loadError && rows.length === 0 && (
             <div className="EnquryManagement-empty">
               <div className="EnquryManagement-emptyIcon">
                 <EnquryManagementIcon name="search" size={28} />
               </div>
-              <h3>No enquiries found</h3>
-              <p>Try a different search or clear your filters.</p>
-              <button type="button" className="EnquryManagement-btn is-outline" onClick={resetFilters}>
-                Clear filters
-              </button>
+              <h3>{isDirty ? 'No enquiries found' : 'No enquiries yet'}</h3>
+              <p>{isDirty ? 'Try a different search or clear your filters.' : 'Customer enquiries submitted from the Contact page will appear here.'}</p>
+              {isDirty && (
+                <button type="button" className="EnquryManagement-btn is-outline" onClick={resetFilters}>
+                  Clear filters
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1189,7 +1249,7 @@ const EnquryManagement = () => {
             <EnquryManagementDropdown
               className="is-mini"
               value={pageSize}
-              onChange={setPageSize}
+              onChange={handlePageSizeChange}
               options={PAGE_SIZE_OPTIONS}
               ariaLabel="Rows per page"
               align="right"

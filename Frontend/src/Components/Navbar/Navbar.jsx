@@ -1,13 +1,77 @@
-import React, { useState, useEffect } from 'react'
-import { NavLink, Link } from 'react-router-dom'
-import { FiUser, FiShoppingCart, FiMenu, FiX } from 'react-icons/fi'
+import { useState, useEffect, useSyncExternalStore } from 'react'
+import { NavLink, Link, useLocation } from 'react-router-dom'
+import { FiHeart, FiShoppingCart, FiUser, FiMenu, FiX } from 'react-icons/fi'
 import './Navbar.css'
 import logo from '../../assets/Devguru.png'
 
+const CART_KEY = 'devguru_cart'
+const WISHLIST_KEY = 'devguru_wishlist'
+const ACCOUNT_KEY = 'devguruAccountUser'
+
+const subscribeStore = (callback) => {
+  window.addEventListener('devguru-store-updated', callback)
+  window.addEventListener('storage', callback)
+  window.addEventListener('focus', callback)
+  return () => {
+    window.removeEventListener('devguru-store-updated', callback)
+    window.removeEventListener('storage', callback)
+    window.removeEventListener('focus', callback)
+  }
+}
+
+const getStoreSnapshot = () => {
+  const rawCart = localStorage.getItem(CART_KEY) || '[]'
+  const rawWish = localStorage.getItem(WISHLIST_KEY) || '[]'
+  const rawUser = localStorage.getItem(ACCOUNT_KEY) || ''
+  return `${rawCart}|${rawWish}|${rawUser}`
+}
+
+const parseSnapshot = (snapshot) => {
+  let cartCount = 0
+  let wishlistCount = 0
+  let user = null
+
+  const parts = snapshot.split('|')
+  try {
+    const parsedCart = JSON.parse(parts[0] || '[]')
+    if (Array.isArray(parsedCart)) {
+      cartCount = parsedCart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0)
+    }
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    const parsedWish = JSON.parse(parts[1] || '[]')
+    if (Array.isArray(parsedWish)) {
+      wishlistCount = parsedWish.length
+    }
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    const rawUser = parts.slice(2).join('|')
+    if (rawUser) {
+      user = JSON.parse(rawUser)
+    }
+  } catch {
+    /* ignore */
+  }
+
+  return { cartCount, wishlistCount, user }
+}
+
 const Navbar = () => {
+  const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const cartCount = 0
+  const snapshot = useSyncExternalStore(subscribeStore, getStoreSnapshot, () => '[]|[]|')
+  const store = parseSnapshot(snapshot)
+
+  useEffect(() => {
+    window.dispatchEvent(new Event('devguru-store-updated'))
+  }, [pathname])
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20)
@@ -27,6 +91,10 @@ const Navbar = () => {
 
   const linkClass = ({ isActive }) =>
     isActive ? 'navbar__link navbar__link--active' : 'navbar__link'
+
+  const loginLabel = store.user?.name
+    ? store.user.name.trim().split(/\s+/)[0]
+    : 'Login'
 
   return (
     <header className={`navbar ${scrolled ? 'navbar--scrolled' : ''}`}>
@@ -61,15 +129,38 @@ const Navbar = () => {
           </nav>
 
           <div className="navbar__actions">
-            <Link to="/account" className="navbar__btn navbar__btn--account">
-              <FiUser className="navbar__btn-icon" />
-              <span className="navbar__btn-text">Account</span>
+            <Link
+              to="/wishlist"
+              className="navbar__btn navbar__btn--icon navbar__btn--wishlist"
+              aria-label={`Wishlist (${store.wishlistCount})`}
+              title="Wishlist"
+            >
+              <FiHeart className="navbar__btn-icon" />
+              <span className="navbar__badge navbar__badge--corner">
+                {store.wishlistCount}
+              </span>
             </Link>
 
-            <Link to="/cart" className="navbar__btn navbar__btn--cart">
+            <Link
+              to="/cart"
+              className="navbar__btn navbar__btn--icon navbar__btn--cart"
+              aria-label={`Cart (${store.cartCount})`}
+              title="Cart"
+            >
               <FiShoppingCart className="navbar__btn-icon" />
-              <span className="navbar__btn-text">Add to Cart</span>
-              <span className="navbar__badge">{cartCount}</span>
+              <span className="navbar__badge navbar__badge--corner">
+                {store.cartCount}
+              </span>
+            </Link>
+
+            <Link
+              to={store.user ? '/profile' : '/login'}
+              className="navbar__btn navbar__btn--account"
+              aria-label={store.user ? `Account (${loginLabel})` : 'Login'}
+              title={store.user ? `Account (${loginLabel})` : 'Login'}
+            >
+              <FiUser className="navbar__btn-icon" />
+              <span className="navbar__btn-text">{loginLabel}</span>
             </Link>
           </div>
         </div>
@@ -103,14 +194,25 @@ const Navbar = () => {
         </nav>
 
         <div className="navbar__drawer-actions">
-          <Link to="/account" className="navbar__btn navbar__btn--account" onClick={closeMenu}>
-            <FiUser className="navbar__btn-icon" />
-            <span className="navbar__btn-text">Account</span>
+          <Link to="/wishlist" className="navbar__btn navbar__btn--account" onClick={closeMenu}>
+            <FiHeart className="navbar__btn-icon" />
+            <span className="navbar__btn-text">Wishlist</span>
+            <span className="navbar__badge">{store.wishlistCount}</span>
           </Link>
+
           <Link to="/cart" className="navbar__btn navbar__btn--cart" onClick={closeMenu}>
             <FiShoppingCart className="navbar__btn-icon" />
-            <span className="navbar__btn-text">Add to Cart</span>
-            <span className="navbar__badge">{cartCount}</span>
+            <span className="navbar__btn-text">Cart</span>
+            <span className="navbar__badge">{store.cartCount}</span>
+          </Link>
+
+          <Link
+            to={store.user ? '/profile' : '/login'}
+            className="navbar__btn navbar__btn--account"
+            onClick={closeMenu}
+          >
+            <FiUser className="navbar__btn-icon" />
+            <span className="navbar__btn-text">{loginLabel}</span>
           </Link>
         </div>
       </aside>

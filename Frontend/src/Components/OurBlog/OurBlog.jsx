@@ -1,42 +1,43 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FiCalendar, FiArrowRight } from 'react-icons/fi'
 import './OurBlog.css'
+import fallbackCover from '../../assets/Product-1.jpeg'
 
-// Put your 3 blog images in the assets folder with these names (or change the paths)
-import blog1 from '../../assets/Product-1.jpeg'
-import blog2 from '../../assets/Product-2.jpeg'
-import blog3 from '../../assets/Product-3.jpeg'
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+const BACKEND_ORIGIN = API_URL.replace(/\/api$/i, '')
 
-const posts = [
-  {
-    id: 1,
-    image: blog1,
-    date: 'Apr 15, 2025',
-    category: 'Spirituality',
-    title: ['The Spiritual Benefits', 'of Agarbatti'],
-    text: 'Explore how agarbatti can bring peace, positive energy and mental calmness.',
-    link: '/blog',
-  },
-  {
-    id: 2,
-    image: blog2,
-    date: 'Mar 28, 2025',
-    category: 'Lifestyle',
-    title: ['How to Choose the', 'Right Agarbatti'],
-    text: 'Know the best fragrances and varieties for your home and temple.',
-    link: '/blog',
-  },
-  {
-    id: 3,
-    image: blog3,
-    date: 'Mar 15, 2025',
-    category: 'Product Guide',
-    title: ['Festive Fragrance', 'for a Happier Home'],
-    text: 'Make your festivals more special with premium Devguru Agarbatti.',
-    link: '/blog',
-  },
-]
+const resolveMediaUrl = (path) => {
+  if (!path) return ''
+  if (/^(https?:|blob:|data:)/i.test(path)) return path
+  return `${BACKEND_ORIGIN}${path.startsWith('/') ? path : `/${path}`}`
+}
+
+const stripHtml = (html) =>
+  String(html || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const formatBlogDate = (ts) => {
+  if (!ts) return ''
+  return new Date(ts).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+const mapPublishedBlog = (b) => ({
+  id: b._id,
+  slug: b.slug || b._id,
+  image: resolveMediaUrl(b.coverImage) || fallbackCover,
+  date: formatBlogDate(b.publishedAt || b.createdAt),
+  category: b.category?.name || 'Journal',
+  title: b.title || 'Devguru Journal',
+  text: b.excerpt || stripHtml(b.content).slice(0, 140),
+  link: `/blog/${b.slug || b._id}`,
+})
 
 const Lotus = ({ className }) => (
   <svg
@@ -59,17 +60,41 @@ const Lotus = ({ className }) => (
 )
 
 const OurBlog = () => {
-  const gridRef = useRef(null)
-  const [visible, setVisible] = useState(false)
+  const sectionRef = useRef(null)
+  const [posts, setPosts] = useState([])
+  const [loading, setLoading] = useState(Boolean(API_URL))
+  const [visible, setVisible] = useState(
+    () => typeof IntersectionObserver === 'undefined'
+  )
 
-  // reveal cards when the section scrolls into view
   useEffect(() => {
-    const el = gridRef.current
-    if (!el) return
-    if (typeof IntersectionObserver === 'undefined') {
-      setVisible(true)
-      return
+    if (!API_URL) return undefined
+    let active = true
+
+    fetch(`${API_URL}/blogs?status=Published`)
+      .then((res) => res.json().catch(() => null))
+      .then((result) => {
+        if (!active) return
+        if (result?.success && Array.isArray(result.data)) {
+          setPosts(result.data.map(mapPublishedBlog))
+        }
+      })
+      .catch(() => {
+        /* ignore offline error */
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
     }
+  }, [])
+
+  // Reveal cards when section scrolls into view
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -77,14 +102,14 @@ const OurBlog = () => {
           observer.disconnect()
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.1 }
     )
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
 
   return (
-    <section className="ourblog" aria-labelledby="ourblog-title">
+    <section className="ourblog" ref={sectionRef} aria-labelledby="ourblog-title">
       <Lotus className="ourblog__watermark ourblog__watermark--left" />
       <Lotus className="ourblog__watermark ourblog__watermark--right" />
       <span className="ourblog__smoke" aria-hidden="true" />
@@ -119,55 +144,62 @@ const OurBlog = () => {
           </div>
         </header>
 
-        {/* ---------- Cards ---------- */}
-        <div className={`ourblog__grid ${visible ? 'is-visible' : ''}`} ref={gridRef}>
-          {posts.map((post, i) => (
-            <article
-              className="ourblog__card"
-              key={post.id}
-              style={{ '--ourblog-delay': `${i * 0.15}s` }}
-            >
-              <div className="ourblog__media">
-                <img
-                  className="ourblog__img"
-                  src={post.image}
-                  alt={post.title.join(' ')}
-                  loading="lazy"
-                  draggable="false"
-                />
-                <span className="ourblog__media-shade" aria-hidden="true" />
-                <span className="ourblog__date">
-                  <FiCalendar />
-                  {post.date}
-                </span>
-              </div>
-
-              <div className="ourblog__body">
-                <span className="ourblog__category">
-                  <Lotus className="ourblog__category-icon" />
-                  {post.category}
-                </span>
-
-                <h3 className="ourblog__card-title">
-                  {post.title.map((line, l) => (
-                    <span className="ourblog__card-title-line" key={l}>
-                      {line}
+        {/* ---------- Dynamic Published Blogs ---------- */}
+        {loading ? (
+          <div className="ourblog__status">Loading latest blog insights...</div>
+        ) : posts.length === 0 ? (
+          <div className="ourblog__status">
+            No blog articles published yet. Fresh stories coming soon!
+          </div>
+        ) : (
+          <div className={`ourblog__grid ${visible ? 'is-visible' : ''}`}>
+            {posts.map((post, i) => (
+              <article
+                className="ourblog__card"
+                key={post.id}
+                style={{ '--ourblog-delay': `${Math.min(i, 5) * 0.12}s` }}
+              >
+                <div className="ourblog__media">
+                  <img
+                    className="ourblog__img"
+                    src={post.image}
+                    alt={post.title}
+                    loading="lazy"
+                    draggable="false"
+                    onError={(e) => {
+                      e.currentTarget.src = fallbackCover
+                    }}
+                  />
+                  <span className="ourblog__media-shade" aria-hidden="true" />
+                  {post.date && (
+                    <span className="ourblog__date">
+                      <FiCalendar />
+                      {post.date}
                     </span>
-                  ))}
-                </h3>
+                  )}
+                </div>
 
-                <p className="ourblog__text">{post.text}</p>
+                <div className="ourblog__body">
+                  <span className="ourblog__category">
+                    <Lotus className="ourblog__category-icon" />
+                    {post.category}
+                  </span>
 
-                <Link to={post.link} className="ourblog__btn">
-                  <span>Read More</span>
-                  <FiArrowRight />
-                </Link>
+                  <h3 className="ourblog__card-title">{post.title}</h3>
 
-                <Lotus className="ourblog__card-lotus" />
-              </div>
-            </article>
-          ))}
-        </div>
+                  <p className="ourblog__text">{post.text}</p>
+
+                  <Link to={post.link} className="ourblog__btn">
+                    <span>Read More</span>
+                    <FiArrowRight />
+                  </Link>
+
+                  <Lotus className="ourblog__card-lotus" />
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   )

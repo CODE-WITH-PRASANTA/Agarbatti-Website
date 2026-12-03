@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   FaCube,
   FaArrowLeft,
@@ -15,6 +16,11 @@ import {
   FaRupeeSign,
   FaPercent,
   FaShoppingCart,
+  FaBoxes,
+  FaLeaf,
+  FaClock,
+  FaMapMarkerAlt,
+  FaListAlt,
   FaBold,
   FaItalic,
   FaUnderline,
@@ -38,19 +44,28 @@ import {
 } from 'react-icons/fa'
 import './ProductPosting.css'
 
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+const BACKEND_ORIGIN = API_URL.replace(/\/api$/i, '')
+const PRODUCTS_URL = `${API_URL}/products`
+const CATEGORIES_URL = `${API_URL}/categories`
+
+const resolveMediaUrl = (path) => {
+  if (!path) return ''
+  if (/^(https?:|blob:|data:)/i.test(path)) return path
+  return `${BACKEND_ORIGIN}${path.startsWith('/') ? path : `/${path}`}`
+}
+
+const parseJsonResponse = async (res, fallbackMessage) => {
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.message || fallbackMessage)
+  }
+  return data
+}
+
 /* ------------------------------------------------------------------ */
 /* Config                                                              */
 /* ------------------------------------------------------------------ */
-
-const CATEGORIES = [
-  'Agarbatti',
-  'Dhoop & Dhoopbatti',
-  'Incense Cones',
-  'Camphor',
-  'Pooja Essentials',
-  'Gift Packs',
-  'Wellness & Aroma',
-]
 
 const BLOCK_OPTIONS = [
   { value: 'p', label: 'Paragraph' },
@@ -68,10 +83,17 @@ const TITLE_MAX = 120
 
 const initialForm = {
   title: '',
+  subtitle: '',
   description: '',
   price: '',
   discount: '',
   minQty: '',
+  stock: '',
+  fragrance: '',
+  sticks: '',
+  duration: '',
+  madeIn: 'Bhubaneswar, Odisha',
+  howToUse: '',
   shippingPolicy: '',
   refundPolicy: '',
   specification: '',
@@ -144,11 +166,16 @@ const ProductPostingDropdown = ({
 
   const openMenu = () => {
     setOpen(true)
+    if (!normalized.length) {
+      setActiveIndex(-1)
+      return
+    }
     const idx = normalized.findIndex((o) => o.value === value)
     setActiveIndex(idx >= 0 ? idx : 0)
   }
 
   const choose = (opt) => {
+    if (!opt) return
     onChange(opt.value)
     setOpen(false)
   }
@@ -157,15 +184,17 @@ const ProductPostingDropdown = ({
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       if (!open) openMenu()
-      else setActiveIndex((i) => Math.min(i + 1, normalized.length - 1))
+      else if (normalized.length)
+        setActiveIndex((i) => Math.min(i + 1, normalized.length - 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       if (!open) openMenu()
-      else setActiveIndex((i) => Math.max(i - 1, 0))
+      else if (normalized.length) setActiveIndex((i) => Math.max(i - 1, 0))
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
       if (!open) openMenu()
-      else if (activeIndex >= 0) choose(normalized[activeIndex])
+      else if (activeIndex >= 0 && normalized[activeIndex])
+        choose(normalized[activeIndex])
     } else if (e.key === 'Escape') {
       setOpen(false)
     }
@@ -210,26 +239,34 @@ const ProductPostingDropdown = ({
           role="listbox"
           id={listId}
         >
-          {normalized.map((opt, i) => (
-            <li key={opt.value} role="presentation">
-              <button
-                type="button"
-                role="option"
-                aria-selected={opt.value === value}
-                className={`ProductPosting-dropdownOption${
-                  opt.value === value ? ' ProductPosting-dropdownOption--selected' : ''
-                }${i === activeIndex ? ' ProductPosting-dropdownOption--active' : ''}`}
-                onMouseDown={keepFocus}
-                onMouseEnter={() => setActiveIndex(i)}
-                onClick={() => choose(opt)}
-              >
-                <span>{opt.label}</span>
-                {opt.value === value && (
-                  <FaCheck className="ProductPosting-dropdownCheck" />
-                )}
-              </button>
+          {normalized.length === 0 ? (
+            <li role="presentation">
+              <div className="ProductPosting-dropdownOption">
+                <span>{placeholder}</span>
+              </div>
             </li>
-          ))}
+          ) : (
+            normalized.map((opt, i) => (
+              <li key={opt.value} role="presentation">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={opt.value === value}
+                  className={`ProductPosting-dropdownOption${
+                    opt.value === value ? ' ProductPosting-dropdownOption--selected' : ''
+                  }${i === activeIndex ? ' ProductPosting-dropdownOption--active' : ''}`}
+                  onMouseDown={keepFocus}
+                  onMouseEnter={() => setActiveIndex(i)}
+                  onClick={() => choose(opt)}
+                >
+                  <span>{opt.label}</span>
+                  {opt.value === value && (
+                    <FaCheck className="ProductPosting-dropdownCheck" />
+                  )}
+                </button>
+              </li>
+            ))
+          )}
         </ul>
       )}
     </div>
@@ -564,6 +601,12 @@ const ProductPosting = ({ onSubmit, onBack }) => {
   const fileInputRef = useRef(null)
   const imagesRef = useRef([])
   const uid = useId()
+  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  const editId = searchParams.get('id') || location.state?.product?._id || ''
+  const isEditMode = Boolean(editId)
 
   const [form, setForm] = useState(initialForm)
   const [images, setImages] = useState([])
@@ -574,12 +617,150 @@ const ProductPosting = ({ onSubmit, onBack }) => {
   const [dragging, setDragging] = useState(false)
   const [resetKey, setResetKey] = useState(0)
   const [submitting, setSubmitting] = useState(false)
+  const [loadingProduct, setLoadingProduct] = useState(false)
   const [toast, setToast] = useState(null)
+  const [categories, setCategories] = useState([])
+  const [categoriesLoading, setCategoriesLoading] = useState(true)
+
+  const hydrateProduct = useCallback((product) => {
+    if (!product) return
+    setForm({
+      title: product.title || '',
+      subtitle: product.subtitle || '',
+      description: product.description || '',
+      price: product.price !== undefined ? String(product.price) : '',
+      discount: product.discount !== undefined ? String(product.discount) : '',
+      minQty:
+        product.minOrderQuantity !== undefined
+          ? String(product.minOrderQuantity)
+          : '',
+      stock: product.stock !== undefined ? String(product.stock) : '',
+      fragrance: product.fragrance || '',
+      sticks: product.sticks || '',
+      duration: product.duration || '',
+      madeIn: product.madeIn || 'Bhubaneswar, Odisha',
+      howToUse: product.howToUse || '',
+      shippingPolicy: product.shippingPolicy || '',
+      refundPolicy: product.refundPolicy || '',
+      specification: product.specification || '',
+      category: product.category?._id || product.category || '',
+    })
+    setTags(Array.isArray(product.tags) ? product.tags : [])
+    setImages(
+      Array.isArray(product.images)
+        ? product.images.map((imgPath, idx) => ({
+            id: `existing-${idx}-${imgPath}`,
+            path: imgPath,
+            url: resolveMediaUrl(imgPath),
+            isExisting: true,
+          }))
+        : []
+    )
+    setErrors({})
+    setImageError('')
+    setResetKey((k) => k + 1)
+
+    if (product.category && typeof product.category === 'object' && product.category._id) {
+      setCategories((prev) => {
+        if (prev.some((c) => c.value === product.category._id)) return prev
+        return [
+          ...prev,
+          { value: product.category._id, label: product.category.name },
+        ]
+      })
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    const loadCategories = async () => {
+      try {
+        setCategoriesLoading(true)
+        const res = await fetch(`${CATEGORIES_URL}?active=true`)
+        const result = await parseJsonResponse(res, 'Failed to fetch categories')
+        const data = Array.isArray(result.data) ? result.data : []
+        if (!active) return
+        setCategories((prev) => {
+          const base = data.map((cat) => ({ value: cat._id, label: cat.name }))
+          const extra = prev.filter((p) => !base.some((b) => b.value === p.value))
+          return [...base, ...extra]
+        })
+      } catch (err) {
+        if (!active) return
+        setToast({
+          type: 'error',
+          message: err?.message || 'Could not load categories',
+        })
+      } finally {
+        if (active) setCategoriesLoading(false)
+      }
+    }
+    loadCategories()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!editId) {
+      imagesRef.current.forEach((img) => {
+        if (img.file && img.url?.startsWith('blob:')) {
+          URL.revokeObjectURL(img.url)
+        }
+      })
+      setForm(initialForm)
+      setImages([])
+      setTags([])
+      setTagInput('')
+      setErrors({})
+      setImageError('')
+      setResetKey((k) => k + 1)
+      return undefined
+    }
+
+    let active = true
+    const stateProduct =
+      location.state?.product && location.state.product._id === editId
+        ? location.state.product
+        : null
+    if (stateProduct) {
+      hydrateProduct(stateProduct)
+    }
+
+    const loadProduct = async () => {
+      try {
+        if (!stateProduct) setLoadingProduct(true)
+        const res = await fetch(`${PRODUCTS_URL}/${editId}`)
+        const result = await parseJsonResponse(res, 'Failed to fetch product details')
+        const product = result.data
+        if (!active) return
+        hydrateProduct(product)
+      } catch (err) {
+        if (!active) return
+        setToast({
+          type: 'error',
+          message: err?.message || 'Could not load product details',
+        })
+      } finally {
+        if (active) setLoadingProduct(false)
+      }
+    }
+    loadProduct()
+
+    return () => {
+      active = false
+    }
+  }, [editId, hydrateProduct, location.state])
 
   imagesRef.current = images
 
   useEffect(
-    () => () => imagesRef.current.forEach((img) => URL.revokeObjectURL(img.url)),
+    () => () =>
+      imagesRef.current.forEach((img) => {
+        if (img.file && img.url?.startsWith('blob:')) {
+          URL.revokeObjectURL(img.url)
+        }
+      }),
     []
   )
 
@@ -697,30 +878,78 @@ const ProductPosting = ({ onSubmit, onBack }) => {
       return
     }
 
-    const payload = {
-      title: form.title.trim(),
-      description: form.description,
-      price: Number(form.price),
-      discount: form.discount === '' ? 0 : Number(form.discount),
-      minOrderQuantity: Number(form.minQty),
-      shippingPolicy: form.shippingPolicy,
-      refundPolicy: form.refundPolicy,
-      specification: form.specification,
-      tags,
-      category: form.category,
-      images: images.map((i) => i.file),
+    const formData = new FormData()
+    formData.append('title', form.title.trim())
+    formData.append('subtitle', form.subtitle.trim())
+    formData.append('description', form.description)
+    formData.append('price', String(Number(form.price)))
+    formData.append(
+      'discount',
+      String(form.discount === '' ? 0 : Number(form.discount))
+    )
+    formData.append('minOrderQuantity', String(Number(form.minQty)))
+    formData.append(
+      'stock',
+      String(form.stock === '' ? 0 : Number(form.stock))
+    )
+    formData.append('fragrance', form.fragrance.trim())
+    formData.append('sticks', form.sticks.trim())
+    formData.append('duration', form.duration.trim())
+    formData.append('madeIn', form.madeIn.trim() || 'Bhubaneswar, Odisha')
+    formData.append('howToUse', form.howToUse.trim())
+    formData.append('shippingPolicy', form.shippingPolicy)
+    formData.append('refundPolicy', form.refundPolicy)
+    formData.append('specification', form.specification)
+    formData.append('tags', JSON.stringify(tags))
+    formData.append('category', form.category)
+
+    if (isEditMode) {
+      const existingImages = images
+        .filter((i) => i.isExisting && i.path)
+        .map((i) => i.path)
+      formData.append('existingImages', JSON.stringify(existingImages))
     }
+
+    images.forEach((i) => {
+      if (i.file) formData.append('images', i.file)
+    })
 
     try {
       setSubmitting(true)
-      if (onSubmit) await onSubmit(payload)
-      else {
-        // eslint-disable-next-line no-console
-        console.log('ProductPosting payload', payload)
-        await new Promise((r) => setTimeout(r, 900))
+      if (onSubmit) {
+        await onSubmit({
+          title: form.title.trim(),
+          description: form.description,
+          price: Number(form.price),
+          discount: form.discount === '' ? 0 : Number(form.discount),
+          minOrderQuantity: Number(form.minQty),
+          shippingPolicy: form.shippingPolicy,
+          refundPolicy: form.refundPolicy,
+          specification: form.specification,
+          tags,
+          category: form.category,
+          images: images.map((i) => i.file || i.path),
+        })
+        setToast({ type: 'success', message: 'Product submitted successfully' })
+        resetAll(false)
+      } else if (isEditMode) {
+        const res = await fetch(`${PRODUCTS_URL}/${editId}`, {
+          method: 'PUT',
+          body: formData,
+        })
+        await parseJsonResponse(res, 'Failed to update product')
+        navigate('/products', {
+          state: { toast: 'Product updated successfully' },
+        })
+      } else {
+        const res = await fetch(PRODUCTS_URL, {
+          method: 'POST',
+          body: formData,
+        })
+        await parseJsonResponse(res, 'Failed to save product')
+        setToast({ type: 'success', message: 'Product saved to database' })
+        resetAll(false)
       }
-      setToast({ type: 'success', message: 'Product submitted successfully' })
-      resetAll(false)
     } catch (err) {
       setToast({
         type: 'error',
@@ -732,7 +961,11 @@ const ProductPosting = ({ onSubmit, onBack }) => {
   }
 
   const resetAll = (announce = true) => {
-    images.forEach((i) => URL.revokeObjectURL(i.url))
+    images.forEach((i) => {
+      if (i.file && i.url?.startsWith('blob:')) {
+        URL.revokeObjectURL(i.url)
+      }
+    })
     setForm(initialForm)
     setImages([])
     setTags([])
@@ -754,9 +987,13 @@ const ProductPosting = ({ onSubmit, onBack }) => {
             <FaCube />
           </span>
           <div className="ProductPosting-headerText">
-            <h1 className="ProductPosting-heading">Add New Product</h1>
+            <h1 className="ProductPosting-heading">
+              {isEditMode ? 'Edit Product' : 'Add New Product'}
+            </h1>
             <p className="ProductPosting-subheading">
-              Fill in the details below to add a new product to your store.
+              {isEditMode
+                ? 'Update the product details below and save your changes.'
+                : 'Fill in the details below to add a new product to your store.'}
             </p>
           </div>
         </div>
@@ -764,7 +1001,7 @@ const ProductPosting = ({ onSubmit, onBack }) => {
         <button
           type="button"
           className="ProductPosting-backBtn"
-          onClick={onBack || (() => window.history.back())}
+          onClick={onBack || (() => navigate('/products'))}
         >
           <FaArrowLeft className="ProductPosting-backIcon" />
           Back to Products
@@ -807,6 +1044,26 @@ const ProductPosting = ({ onSubmit, onBack }) => {
                   placeholder="Enter product title..."
                   value={form.title}
                   onChange={(e) => setField('title', e.target.value)}
+                />
+              </div>
+            </ProductPostingField>
+
+            <ProductPostingField
+              label="Subtitle"
+              htmlFor={`${uid}-subtitle`}
+            >
+              <div className="ProductPosting-inputWrap ProductPosting-inputWrap--violet">
+                <span className="ProductPosting-inputIcon">
+                  <FaListAlt />
+                </span>
+                <input
+                  id={`${uid}-subtitle`}
+                  className="ProductPosting-input"
+                  type="text"
+                  maxLength={160}
+                  placeholder="e.g. Premium Agarbatti Collection"
+                  value={form.subtitle}
+                  onChange={(e) => setField('subtitle', e.target.value)}
                 />
               </div>
             </ProductPostingField>
@@ -887,33 +1144,164 @@ const ProductPosting = ({ onSubmit, onBack }) => {
               </ProductPostingField>
             </div>
 
-            <ProductPostingField
-              label="Minimum Order Quantity"
-              required
-              htmlFor={`${uid}-minqty`}
-              error={errors.minQty}
-            >
-              <div
-                className={`ProductPosting-inputWrap ProductPosting-inputWrap--amber${
-                  errors.minQty ? ' ProductPosting-inputWrap--invalid' : ''
-                }`}
+            <div className="ProductPosting-twoCol">
+              <ProductPostingField
+                label="Minimum Order Quantity"
+                required
+                htmlFor={`${uid}-minqty`}
+                error={errors.minQty}
               >
-                <span className="ProductPosting-inputIcon">
-                  <FaShoppingCart />
-                </span>
-                <input
-                  id={`${uid}-minqty`}
-                  className="ProductPosting-input"
-                  type="number"
-                  inputMode="numeric"
-                  min="1"
-                  step="1"
-                  placeholder="Enter minimum quantity..."
-                  value={form.minQty}
-                  onKeyDown={blockBadKeys}
-                  onChange={(e) => setField('minQty', e.target.value)}
-                />
-              </div>
+                <div
+                  className={`ProductPosting-inputWrap ProductPosting-inputWrap--amber${
+                    errors.minQty ? ' ProductPosting-inputWrap--invalid' : ''
+                  }`}
+                >
+                  <span className="ProductPosting-inputIcon">
+                    <FaShoppingCart />
+                  </span>
+                  <input
+                    id={`${uid}-minqty`}
+                    className="ProductPosting-input"
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    step="1"
+                    placeholder="Enter minimum quantity..."
+                    value={form.minQty}
+                    onKeyDown={blockBadKeys}
+                    onChange={(e) => setField('minQty', e.target.value)}
+                  />
+                </div>
+              </ProductPostingField>
+
+              <ProductPostingField
+                label="Stock Quantity"
+                htmlFor={`${uid}-stock`}
+              >
+                <div className="ProductPosting-inputWrap ProductPosting-inputWrap--amber">
+                  <span className="ProductPosting-inputIcon">
+                    <FaBoxes />
+                  </span>
+                  <input
+                    id={`${uid}-stock`}
+                    className="ProductPosting-input"
+                    type="number"
+                    inputMode="numeric"
+                    min="0"
+                    step="1"
+                    placeholder="e.g. 100"
+                    value={form.stock}
+                    onKeyDown={blockBadKeys}
+                    onChange={(e) => setField('stock', e.target.value)}
+                  />
+                </div>
+              </ProductPostingField>
+            </div>
+
+            <div className="ProductPosting-twoCol">
+              <ProductPostingField
+                label="Fragrance"
+                htmlFor={`${uid}-fragrance`}
+              >
+                <div className="ProductPosting-inputWrap ProductPosting-inputWrap--violet">
+                  <span className="ProductPosting-inputIcon">
+                    <FaLeaf />
+                  </span>
+                  <input
+                    id={`${uid}-fragrance`}
+                    className="ProductPosting-input"
+                    type="text"
+                    maxLength={80}
+                    placeholder="e.g. Sandalwood, Rose"
+                    value={form.fragrance}
+                    onChange={(e) => setField('fragrance', e.target.value)}
+                  />
+                </div>
+              </ProductPostingField>
+
+              <ProductPostingField
+                label="Total Sticks"
+                htmlFor={`${uid}-sticks`}
+              >
+                <div className="ProductPosting-inputWrap ProductPosting-inputWrap--violet">
+                  <span className="ProductPosting-inputIcon">
+                    <FaCube />
+                  </span>
+                  <input
+                    id={`${uid}-sticks`}
+                    className="ProductPosting-input"
+                    type="text"
+                    maxLength={80}
+                    placeholder="e.g. 100 Sticks"
+                    value={form.sticks}
+                    onChange={(e) => setField('sticks', e.target.value)}
+                  />
+                </div>
+              </ProductPostingField>
+            </div>
+
+            <div className="ProductPosting-twoCol">
+              <ProductPostingField
+                label="Burning Time"
+                htmlFor={`${uid}-duration`}
+              >
+                <div className="ProductPosting-inputWrap ProductPosting-inputWrap--amber">
+                  <span className="ProductPosting-inputIcon">
+                    <FaClock />
+                  </span>
+                  <input
+                    id={`${uid}-duration`}
+                    className="ProductPosting-input"
+                    type="text"
+                    maxLength={80}
+                    placeholder="e.g. 45 minutes"
+                    value={form.duration}
+                    onChange={(e) => setField('duration', e.target.value)}
+                  />
+                </div>
+              </ProductPostingField>
+
+              <ProductPostingField
+                label="Made In"
+                htmlFor={`${uid}-madein`}
+              >
+                <div className="ProductPosting-inputWrap ProductPosting-inputWrap--amber">
+                  <span className="ProductPosting-inputIcon">
+                    <FaMapMarkerAlt />
+                  </span>
+                  <input
+                    id={`${uid}-madein`}
+                    className="ProductPosting-input"
+                    type="text"
+                    maxLength={100}
+                    placeholder="e.g. Bhubaneswar, Odisha"
+                    value={form.madeIn}
+                    onChange={(e) => setField('madeIn', e.target.value)}
+                  />
+                </div>
+              </ProductPostingField>
+            </div>
+
+            <ProductPostingField
+              label="How to Use (one step per line)"
+              htmlFor={`${uid}-howtouse`}
+            >
+              <textarea
+                id={`${uid}-howtouse`}
+                className="ProductPosting-input"
+                rows={3}
+                style={{
+                  width: '100%',
+                  padding: '12px 14px',
+                  borderRadius: '14px',
+                  border: '1px solid var(--pp-line)',
+                  background: 'var(--pp-cream)',
+                  resize: 'vertical',
+                }}
+                placeholder="Place the stick in a holder.&#10;Light the tip and blow out gently."
+                value={form.howToUse}
+                onChange={(e) => setField('howToUse', e.target.value)}
+              />
             </ProductPostingField>
 
             <ProductPostingField
@@ -1124,10 +1512,16 @@ const ProductPosting = ({ onSubmit, onBack }) => {
               error={errors.category}
             >
               <ProductPostingDropdown
-                options={CATEGORIES}
+                options={categories}
                 value={form.category}
                 onChange={(val) => setField('category', val)}
-                placeholder="Select Category"
+                placeholder={
+                  categoriesLoading
+                    ? 'Loading categories...'
+                    : categories.length
+                    ? 'Select Category'
+                    : 'No categories available'
+                }
                 icon={<FaThLarge />}
                 invalid={!!errors.category}
                 ariaLabel="Category"
@@ -1148,17 +1542,17 @@ const ProductPosting = ({ onSubmit, onBack }) => {
               <button
                 type="submit"
                 className="ProductPosting-submitBtn"
-                disabled={submitting}
+                disabled={submitting || loadingProduct}
               >
                 {submitting ? (
                   <>
                     <span className="ProductPosting-spinner" aria-hidden="true" />
-                    Submitting...
+                    {isEditMode ? 'Updating...' : 'Submitting...'}
                   </>
                 ) : (
                   <>
                     <FaPaperPlane className="ProductPosting-btnIcon" />
-                    Submit Product
+                    {isEditMode ? 'Update Product' : 'Submit Product'}
                   </>
                 )}
               </button>

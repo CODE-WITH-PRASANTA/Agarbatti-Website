@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&display=swap');
-
 .ourblog {
   --ob-purple: #4a1260;
   --ob-purple-deep: #2f0a40;
@@ -99,7 +97,7 @@
 }
 
 .ourblog__eyebrow-text {
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: clamp(13px, 1.4vw, 17px);
   font-weight: 700;
   letter-spacing: 0.26em;
@@ -225,7 +223,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -261,7 +259,7 @@
   align-items: center;
   gap: 8px;
   padding: 5px 14px 5px 10px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 15px;
   font-weight: 700;
   color: var(--ob-purple);
@@ -305,7 +303,7 @@
   gap: 10px;
   margin-top: auto;
   padding: 10px 28px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 18px;
   font-weight: 700;
   text-decoration: none;
@@ -445,4 +443,16 @@
     opacity: 1;
     transform: none;
   }
+}
+
+.ourblog__status {
+  padding: 36px 20px;
+  text-align: center;
+  border-radius: 20px;
+  background: rgba(255, 250, 244, 0.9);
+  border: 1px dashed rgba(200, 146, 31, 0.5);
+  color: var(--ob-purple);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 20px;
+  font-weight: 600;
 }

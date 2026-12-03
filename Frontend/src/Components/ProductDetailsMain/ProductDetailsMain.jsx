@@ -1,36 +1,90 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 import "./ProductDetailsMain.css";
 
-/* ---------------------------------------------------------
-   IMAGES  (put these 5 files in src/assets)
-   Product-1.jpeg ... Product-5.jpeg
---------------------------------------------------------- */
-import product1 from "../../assets/Product-1.jpeg";
-import product2 from "../../assets/Product-2.jpeg";
-import product3 from "../../assets/Product-3.jpeg";
-import product4 from "../../assets/Product-4.jpeg";
-import product5 from "../../assets/Product-5.jpeg";
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const BACKEND_ORIGIN = API_URL.replace(/\/api$/i, "");
 
-const gallery = [
-  { id: 1, src: product1, label: "Front view", alt: "Devguru Pooja Gift Set - front view" },
-  { id: 2, src: product2, label: "Fragrance jars", alt: "Devguru Pooja Gift Set - fragrance jars" },
-  { id: 3, src: product3, label: "Pouch pack", alt: "Devguru Pooja Gift Set - pouch pack" },
-  { id: 4, src: product4, label: "With diya", alt: "Devguru Pooja Gift Set - with diya" },
-  { id: 5, src: product5, label: "Gift box", alt: "Devguru Pooja Gift Set - gift box" },
-];
+const resolveMediaUrl = (path) => {
+  if (!path) return "";
+  if (/^(https?:|blob:|data:)/i.test(path)) return path;
+  return `${BACKEND_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
+};
 
-const product = {
-  name: "Devguru Pooja Gift Set",
-  category: "Gift Sets",
-  subtitle: "Premium Agarbatti Collection for your Devotional Needs",
-  rating: 4.8,
-  reviews: 124,
-  price: 475,
-  oldPrice: 600,
-  discount: 21,
-  description:
-    "A divine combination of premium agarbatti, dhoop and fragrance products to fill your home with peace and positivity.",
-  maxQty: 10,
+const toProductSlug = (name) =>
+  String(name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+
+const mapProduct = (p) => {
+  const listPrice = Number(p.price) || 0;
+  const discount = Number(p.discount) || 0;
+  const sellingPrice = Math.round(listPrice * (1 - discount / 100));
+  const rawImages = Array.isArray(p.images) ? p.images : [];
+  const gallery = rawImages.map((imgPath, index) => ({
+    id: index + 1,
+    src: resolveMediaUrl(imgPath),
+    label: index === 0 ? "Main view" : `View ${index + 1}`,
+    alt: `${p.title} - view ${index + 1}`,
+  }));
+
+  return {
+    id: p._id,
+    _id: p._id,
+    slug: p.slug || toProductSlug(p.title),
+    name: p.title || "",
+    category: p.category?.name || "",
+    categoryId: p.category?._id || "",
+    subtitle: p.subtitle || "",
+    description: p.description || "",
+    specification: p.specification || "",
+    shippingPolicy: p.shippingPolicy || "",
+    refundPolicy: p.refundPolicy || "",
+    image: gallery[0]?.src || "",
+    gallery,
+    price: sellingPrice,
+    oldPrice: listPrice,
+    discount,
+    minOrderQuantity: Number(p.minOrderQuantity) || 1,
+    stock: Number(p.stock ?? 0),
+    maxQty: Number(p.stock) > 0 ? Number(p.stock) : 10,
+    sticks: p.sticks || "",
+    duration: p.duration || "",
+    fragrance: p.fragrance || "",
+    madeIn: p.madeIn || "Bhubaneswar, Odisha",
+    howToUse: p.howToUse || "",
+    tags: Array.isArray(p.tags) ? p.tags : [],
+    tag: Array.isArray(p.tags) && p.tags[0] ? p.tags[0] : p.category?.name || "New",
+    rating: Number(p.rating) || 0,
+    reviews: Number(p.reviews) || 0,
+    status: p.status || "Active",
+  };
+};
+
+const sanitizeHtml = (html) => {
+  if (!html) return "";
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc
+    .querySelectorAll("script, style, iframe, object, embed, link, meta")
+    .forEach((n) => n.remove());
+  doc.body.querySelectorAll("*").forEach((el) => {
+    Array.from(el.attributes).forEach((attr) => {
+      if (attr.name.startsWith("on") || /javascript:/i.test(attr.value)) {
+        el.removeAttribute(attr.name);
+      }
+    });
+  });
+  return doc.body.innerHTML;
+};
+
+const stripHtml = (html) => {
+  if (!html) return "";
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
 };
 
 const features = [
@@ -49,17 +103,9 @@ const trust = [
 const tabs = [
   { id: "description", label: "Description" },
   { id: "details", label: "Details" },
+  { id: "shipping", label: "Shipping & Returns" },
   { id: "usage", label: "How to Use" },
   { id: "reviews", label: "Reviews" },
-];
-
-const specs = [
-  ["Category", "Gift Sets"],
-  ["Contents", "Agarbatti, Dhoop & Fragrance Sticks"],
-  ["Fragrances", "Mogra, Kasturi, Sandalwood"],
-  ["Total Sticks", "90 Sticks"],
-  ["Burning Time", "2 hours+"],
-  ["Made In", "Bhubaneswar, Odisha"],
 ];
 
 const usageSteps = [
@@ -81,13 +127,6 @@ const customerReviews = [
   { name: "Anita Mohanty", place: "Bhubaneswar", rating: 5, text: "The fragrance is calming and lasts for a long time. Perfect for our daily pooja and it came beautifully packed." },
   { name: "Rakesh Panda", place: "Cuttack", rating: 5, text: "Bought this as a Diwali gift and everyone loved it. Premium quality at a fair price." },
   { name: "Sunita Das", place: "Puri", rating: 4, text: "Lovely mogra and sandalwood sticks. The whole house smells divine. Will order again." },
-];
-
-const relatedProducts = [
-  { id: 1, name: "Bulgarian Rose Dhoop", category: "Dhoop Sticks", price: 165, oldPrice: 195, rating: 4.8, image: product2 },
-  { id: 2, name: "Natural Mogra Agarbatti", category: "Agarbatti", price: 149, oldPrice: 179, rating: 4.9, image: product3 },
-  { id: 3, name: "Premium Kasturi", category: "Agarbatti", price: 225, oldPrice: 275, rating: 4.8, image: product4 },
-  { id: 4, name: "Sandalwood Agarbatti", category: "Agarbatti", price: 175, oldPrice: 220, rating: 4.7, image: product5 },
 ];
 
 const formatPrice = (value) => `₹${value.toLocaleString("en-IN")}`;
@@ -211,13 +250,33 @@ const Stars = ({ value, size = 16 }) => (
   </span>
 );
 
-const ProductDetailsMain = () => {
+const WISHLIST_KEY = "devguru_wishlist";
+const CART_KEY = "devguru_cart";
+
+const readStoredList = (key) => {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const ProductDetailsContent = ({ product, relatedList }) => {
+  const minQty = Math.max(1, Number(product.minOrderQuantity) || 1);
+  const maxQty = Math.max(minQty, Number(product.maxQty) || 10);
+
   const [activeIndex, setActiveIndex] = useState(0);
-  const [quantity, setQuantity] = useState(1);
-  const [wishlisted, setWishlisted] = useState(false);
+  const [quantity, setQuantity] = useState(minQty);
+  const [wishlisted, setWishlisted] = useState(() =>
+    readStoredList(WISHLIST_KEY).some((item) => item.id === product.id)
+  );
   const [activeTab, setActiveTab] = useState("description");
   const [notification, setNotification] = useState("");
-  const [relatedWishlist, setRelatedWishlist] = useState([]);
+  const [relatedWishlist, setRelatedWishlist] = useState(() =>
+    readStoredList(WISHLIST_KEY).map((item) => item.id)
+  );
 
   const [zoom, setZoom] = useState({ active: false, x: 50, y: 50 });
 
@@ -231,9 +290,50 @@ const ProductDetailsMain = () => {
   const lastFocused = useRef(null);
   const touchStartX = useRef(null);
 
+  const gallery = useMemo(() => {
+    if (Array.isArray(product.gallery) && product.gallery.length > 0) {
+      return product.gallery;
+    }
+    return [{ id: 1, src: product.image, label: "Product view", alt: product.name }];
+  }, [product]);
+
+  const specs = useMemo(() => {
+    const rows = [
+      ["Category", product.category || "Agarbatti"],
+      ["Fragrance", product.fragrance || "—"],
+      ["Total Sticks", product.sticks || "—"],
+      ["Burning Time", product.duration || "—"],
+      ["Min Order Qty", `${minQty} unit${minQty > 1 ? "s" : ""}`],
+      ["In Stock", product.stock > 0 ? `${product.stock} units` : "Available"],
+      ["Made In", product.madeIn || "Bhubaneswar, Odisha"],
+    ];
+    return rows;
+  }, [product, minQty]);
+
+  const parsedUsageSteps = useMemo(() => {
+    if (product.howToUse && product.howToUse.trim()) {
+      const lines = product.howToUse
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      if (lines.length > 0) return lines;
+    }
+    return usageSteps;
+  }, [product.howToUse]);
+
+  const relatedProducts = useMemo(
+    () => relatedList.filter((item) => item.id !== product.id).slice(0, 4),
+    [relatedList, product.id]
+  );
+
+  const plainDescription = useMemo(
+    () => stripHtml(product.description),
+    [product.description]
+  );
+
   const total = gallery.length;
-  const activeImage = gallery[activeIndex];
-  const saving = product.oldPrice - product.price;
+  const activeImage = gallery[activeIndex] || gallery[0];
+  const saving = Math.max(0, (product.oldPrice || product.price) - product.price);
   const totalPrice = product.price * quantity;
 
   const showNotification = useCallback((message) => {
@@ -308,26 +408,100 @@ const ProductDetailsMain = () => {
   const handleZoomMove = (e) => setZoom({ active: true, ...pointPercent(e) });
   const handleZoomLeave = () => setZoom((prev) => ({ ...prev, active: false }));
 
-  const changeQuantity = (next) => setQuantity(Math.min(product.maxQty, Math.max(1, next)));
+  const changeQuantity = (next) => setQuantity(Math.min(maxQty, Math.max(minQty, next)));
 
   const handleQuantityInput = (e) => {
     const raw = e.target.value.replace(/\D/g, "");
-    if (raw === "") return setQuantity(1);
+    if (raw === "") return setQuantity(minQty);
     changeQuantity(Number(raw));
   };
 
-  const addToCart = () => showNotification(`${quantity} × ${product.name} added to cart!`);
-  const buyNow = () => showNotification("Taking you to checkout...");
-
-  const toggleWishlist = () => {
-    showNotification(wishlisted ? "Removed from your wishlist" : "Added to your wishlist");
-    setWishlisted(!wishlisted);
+  const persistCartItem = (targetProduct, addQty) => {
+    const currentCart = readStoredList(CART_KEY);
+    const existing = currentCart.find((c) => c.id === targetProduct.id);
+    const nextCart = existing
+      ? currentCart.map((c) =>
+          c.id === targetProduct.id
+            ? { ...c, qty: (Number(c.qty) || 1) + addQty }
+            : c
+        )
+      : [
+          ...currentCart,
+          {
+            id: targetProduct.id,
+            slug: targetProduct.slug,
+            name: targetProduct.name,
+            fragrance:
+              targetProduct.fragrance || targetProduct.category || "Natural",
+            price: Number(targetProduct.price) || 0,
+            image: targetProduct.image || "",
+            qty: addQty,
+          },
+        ];
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(nextCart));
+      window.dispatchEvent(new Event("devguru-store-updated"));
+    } catch {
+      /* ignore */
+    }
   };
 
-  const toggleRelatedWishlist = (id) =>
-    setRelatedWishlist((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
+  const persistWishlistToggle = (targetProduct) => {
+    const currentWish = readStoredList(WISHLIST_KEY);
+    const exists = currentWish.some((item) => item.id === targetProduct.id);
+    const nextWish = exists
+      ? currentWish.filter((item) => item.id !== targetProduct.id)
+      : [
+          ...currentWish,
+          {
+            id: targetProduct.id,
+            slug: targetProduct.slug,
+            name: targetProduct.name,
+            category: targetProduct.category,
+            subtitle: targetProduct.subtitle,
+            fragrance: targetProduct.fragrance,
+            price: targetProduct.price,
+            oldPrice: targetProduct.oldPrice,
+            discount: targetProduct.discount,
+            image: targetProduct.image,
+          },
+        ];
+    try {
+      localStorage.setItem(WISHLIST_KEY, JSON.stringify(nextWish));
+      window.dispatchEvent(new Event("devguru-store-updated"));
+    } catch {
+      /* ignore */
+    }
+    return { exists, nextIds: nextWish.map((item) => item.id) };
+  };
 
-  const addRelatedToCart = (item) => showNotification(`${item.name} added to cart!`);
+  const addToCart = () => {
+    persistCartItem(product, quantity);
+    showNotification(`${quantity} × ${product.name} added to cart!`);
+  };
+  const buyNow = () => {
+    persistCartItem(product, quantity);
+    showNotification("Taking you to checkout...");
+  };
+
+  const toggleWishlist = () => {
+    const { exists } = persistWishlistToggle(product);
+    setWishlisted(!exists);
+    showNotification(exists ? "Removed from your wishlist" : "Added to your wishlist");
+  };
+
+  const toggleRelatedWishlist = (item) => {
+    const { exists, nextIds } = persistWishlistToggle(item);
+    setRelatedWishlist(nextIds);
+    showNotification(
+      exists ? "Removed from your wishlist" : "Added to your wishlist"
+    );
+  };
+
+  const addRelatedToCart = (item) => {
+    persistCartItem(item, 1);
+    showNotification(`${item.name} added to cart!`);
+  };
 
   const handleTouchStart = (e) => {
     touchStartX.current = e.touches[0].clientX;
@@ -365,9 +539,9 @@ const ProductDetailsMain = () => {
 
       {/* BREADCRUMB */}
       <nav className="ProductDetailsMainBreadcrumb" aria-label="Breadcrumb">
-        <a href="/">Home</a>
+        <Link to="/">Home</Link>
         <span>/</span>
-        <a href="/products">Products</a>
+        <Link to="/product">Products</Link>
         <span>/</span>
         <strong>{product.name}</strong>
       </nav>
@@ -458,16 +632,18 @@ const ProductDetailsMain = () => {
           <div className="ProductDetailsMainTopLine">
             <span className="ProductDetailsMainCategory">{product.category}</span>
             <span className="ProductDetailsMainStock">
-              <i /> In stock
+              <i /> {product.status === "Inactive" ? "Unavailable" : "In stock"}
             </span>
           </div>
 
           <h1 className="ProductDetailsMainTitle">{product.name}</h1>
-          <p className="ProductDetailsMainSubtitle">{product.subtitle}</p>
+          {product.subtitle && (
+            <p className="ProductDetailsMainSubtitle">{product.subtitle}</p>
+          )}
 
           <div className="ProductDetailsMainRatingRow">
-            <Stars value={product.rating} size={16} />
-            <strong>{product.rating} / 5</strong>
+            <Stars value={product.rating || 5} size={16} />
+            <strong>{product.rating > 0 ? `${product.rating} / 5` : "New"}</strong>
             <button
               type="button"
               className="ProductDetailsMainReviewLink"
@@ -476,24 +652,36 @@ const ProductDetailsMain = () => {
                 document.getElementById("ProductDetailsMainTabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
             >
-              ({product.reviews} Reviews)
+              ({product.reviews || 0} Reviews)
             </button>
           </div>
 
           <div className="ProductDetailsMainPriceCard">
             <div className="ProductDetailsMainPriceRow">
               <strong className="ProductDetailsMainPrice">{formatPrice(product.price)}</strong>
-              <del className="ProductDetailsMainOldPrice">{formatPrice(product.oldPrice)}</del>
-              <span className="ProductDetailsMainDiscountPill">{product.discount}% OFF</span>
+              {product.oldPrice > product.price && (
+                <del className="ProductDetailsMainOldPrice">{formatPrice(product.oldPrice)}</del>
+              )}
+              {product.discount > 0 && (
+                <span className="ProductDetailsMainDiscountPill">{product.discount}% OFF</span>
+              )}
             </div>
             <div className="ProductDetailsMainSaving">
               <Icon name="tag" size={14} />
-              <span>You save {formatPrice(saving)}</span>
+              <span>
+                {saving > 0 ? `You save ${formatPrice(saving)}` : "Best store price"}
+              </span>
               <small>Inclusive of all taxes</small>
             </div>
           </div>
 
-          <p className="ProductDetailsMainDescription">{product.description}</p>
+          {plainDescription && (
+            <p className="ProductDetailsMainDescription">
+              {plainDescription.length > 220
+                ? `${plainDescription.slice(0, 220)}...`
+                : plainDescription}
+            </p>
+          )}
 
           <ul className="ProductDetailsMainFeatures">
             {features.map((feature) => (
@@ -517,10 +705,10 @@ const ProductDetailsMain = () => {
               <div className="ProductDetailsMainQuantity">
                 <input type="text" inputMode="numeric" value={quantity} onChange={handleQuantityInput} aria-label="Quantity" />
                 <div className="ProductDetailsMainQuantityButtons">
-                  <button type="button" onClick={() => changeQuantity(quantity + 1)} disabled={quantity >= product.maxQty} aria-label="Increase quantity">
+                  <button type="button" onClick={() => changeQuantity(quantity + 1)} disabled={quantity >= maxQty} aria-label="Increase quantity">
                     <Icon name="up" size={13} />
                   </button>
-                  <button type="button" onClick={() => changeQuantity(quantity - 1)} disabled={quantity <= 1} aria-label="Decrease quantity">
+                  <button type="button" onClick={() => changeQuantity(quantity - 1)} disabled={quantity <= minQty} aria-label="Decrease quantity">
                     <Icon name="down" size={13} />
                   </button>
                 </div>
@@ -567,7 +755,7 @@ const ProductDetailsMain = () => {
 
           <p className="ProductDetailsMainDelivery">
             <Icon name="truck" size={16} />
-            Ships from Bhubaneswar, Odisha
+            Ships from {product.madeIn || "Bhubaneswar, Odisha"}
           </p>
 
           <div className="ProductDetailsMainBanner">
@@ -612,39 +800,74 @@ const ProductDetailsMain = () => {
         >
           {activeTab === "description" && (
             <div className="ProductDetailsMainDescriptionPanel">
-              <h3>Fragrance that turns a home into a temple</h3>
-              <p>
-                The Devguru Pooja Gift Set brings together our most loved agarbatti, dhoop and fragrance sticks in one
-                carefully packed collection. Every stick is hand-rolled from natural ingredients, so the aroma stays
-                soft, rich and long lasting.
-              </p>
-              <p>
-                It is ideal for daily pooja, festivals and special occasions, and the elegant packaging makes it a
-                thoughtful gift for family and friends.
-              </p>
-              <ul className="ProductDetailsMainCheckList">
-                <li><Icon name="check" size={16} /> Made with natural ingredients</li>
-                <li><Icon name="check" size={16} /> Low smoke, calming fragrance</li>
-                <li><Icon name="check" size={16} /> Gift-ready premium packaging</li>
-              </ul>
+              <h3>{product.subtitle || product.name}</h3>
+              <div
+                dangerouslySetInnerHTML={{
+                  __html: sanitizeHtml(product.description),
+                }}
+              />
+              {Array.isArray(product.tags) && product.tags.length > 0 && (
+                <ul className="ProductDetailsMainCheckList">
+                  {product.tags.map((tag) => (
+                    <li key={tag}>
+                      <Icon name="check" size={16} /> {tag}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 
           {activeTab === "details" && (
-            <dl className="ProductDetailsMainSpecs">
-              {specs.map(([label, value]) => (
-                <div key={label} className="ProductDetailsMainSpecRow">
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="ProductDetailsMainDescriptionPanel">
+              <dl className="ProductDetailsMainSpecs">
+                {specs.map(([label, value]) => (
+                  <div key={label} className="ProductDetailsMainSpecRow">
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {product.specification && (
+                <div
+                  style={{ marginTop: "20px" }}
+                  dangerouslySetInnerHTML={{
+                    __html: sanitizeHtml(product.specification),
+                  }}
+                />
+              )}
+            </div>
+          )}
+
+          {activeTab === "shipping" && (
+            <div className="ProductDetailsMainDescriptionPanel">
+              {product.shippingPolicy && (
+                <>
+                  <h3>Shipping Policy</h3>
+                  <div
+                    dangerouslySetInnerHTML={{
+                      __html: sanitizeHtml(product.shippingPolicy),
+                    }}
+                  />
+                </>
+              )}
+              {product.refundPolicy && (
+                <>
+                  <h3 style={{ marginTop: "20px" }}>Refund &amp; Return Policy</h3>
+                  <div
+                    dangerouslySetInnerHTML={{
+                      __html: sanitizeHtml(product.refundPolicy),
+                    }}
+                  />
+                </>
+              )}
+            </div>
           )}
 
           {activeTab === "usage" && (
             <ol className="ProductDetailsMainSteps">
-              {usageSteps.map((step, index) => (
-                <li key={step}>
+              {parsedUsageSteps.map((step, index) => (
+                <li key={`${index}-${step}`}>
                   <span>{index + 1}</span>
                   <p>{step}</p>
                 </li>
@@ -692,53 +915,61 @@ const ProductDetailsMain = () => {
       </div>
 
       {/* ====================== RELATED ====================== */}
-      <div className="ProductDetailsMainRelated">
-        <div className="ProductDetailsMainRelatedTitle">
-          <span className="ProductDetailsMainRelatedLine" />
-          <Icon name="lotus" size={24} />
-          <h2>Related Products</h2>
-          <Icon name="lotus" size={24} />
-          <span className="ProductDetailsMainRelatedLine" />
-        </div>
+      {relatedProducts.length > 0 && (
+        <div className="ProductDetailsMainRelated">
+          <div className="ProductDetailsMainRelatedTitle">
+            <span className="ProductDetailsMainRelatedLine" />
+            <Icon name="lotus" size={24} />
+            <h2>Related Products</h2>
+            <Icon name="lotus" size={24} />
+            <span className="ProductDetailsMainRelatedLine" />
+          </div>
 
-        <div className="ProductDetailsMainRelatedGrid">
-          {relatedProducts.map((item) => {
-            const liked = relatedWishlist.includes(item.id);
-            return (
-              <article key={item.id} className="ProductDetailsMainRelatedCard">
-                <div className="ProductDetailsMainRelatedImage">
-                  <img src={item.image} alt={item.name} loading="lazy" />
-                  <button
-                    type="button"
-                    className={`ProductDetailsMainRelatedHeart ${liked ? "ProductDetailsMainRelatedHeartActive" : ""}`}
-                    onClick={() => toggleRelatedWishlist(item.id)}
-                    aria-label={liked ? "Remove from wishlist" : "Add to wishlist"}
-                  >
-                    <Icon name={liked ? "heart-fill" : "heart"} size={17} />
-                  </button>
-                </div>
+          <div className="ProductDetailsMainRelatedGrid">
+            {relatedProducts.map((item) => {
+              const liked = relatedWishlist.includes(item.id);
+              return (
+                <article key={item.id} className="ProductDetailsMainRelatedCard">
+                  <div className="ProductDetailsMainRelatedImage">
+                    <Link to={`/product/${item.slug}`} state={{ product: item }}>
+                      <img src={item.image} alt={item.name} loading="lazy" />
+                    </Link>
+                    <button
+                      type="button"
+                      className={`ProductDetailsMainRelatedHeart ${liked ? "ProductDetailsMainRelatedHeartActive" : ""}`}
+                      onClick={() => toggleRelatedWishlist(item)}
+                      aria-label={liked ? "Remove from wishlist" : "Add to wishlist"}
+                    >
+                      <Icon name={liked ? "heart-fill" : "heart"} size={17} />
+                    </button>
+                  </div>
 
-                <div className="ProductDetailsMainRelatedBody">
-                  <span>{item.category}</span>
-                  <h3>{item.name}</h3>
-                  <div className="ProductDetailsMainRelatedRating">
-                    <Stars value={item.rating} size={13} />
-                    <small>{item.rating}</small>
+                  <div className="ProductDetailsMainRelatedBody">
+                    <span>{item.category}</span>
+                    <h3>
+                      <Link to={`/product/${item.slug}`} state={{ product: item }} style={{ color: "inherit", textDecoration: "none" }}>
+                        {item.name}
+                      </Link>
+                    </h3>
+                    <div className="ProductDetailsMainRelatedRating">
+                      <Stars value={item.rating || 5} size={13} />
+                      <small>{item.rating > 0 ? item.rating : "New"}</small>
+                    </div>
+                    <div className="ProductDetailsMainRelatedPrice">
+                      <strong>{formatPrice(item.price)}</strong>
+                      {item.oldPrice > item.price && <del>{formatPrice(item.oldPrice)}</del>}
+                    </div>
+                    <button type="button" className="ProductDetailsMainRelatedButton" onClick={() => addRelatedToCart(item)}>
+                      <Icon name="cart" size={16} />
+                      Add to Cart
+                    </button>
                   </div>
-                  <div className="ProductDetailsMainRelatedPrice">
-                    <strong>{formatPrice(item.price)}</strong>
-                    <del>{formatPrice(item.oldPrice)}</del>
-                  </div>
-                  <button type="button" className="ProductDetailsMainRelatedButton" onClick={() => addRelatedToCart(item)}>
-                    <Icon name="cart" size={16} />
-                    Add to Cart
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+                </article>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* ====================== MOBILE STICKY BAR ====================== */}
       <div className="ProductDetailsMainStickyBar">
@@ -826,6 +1057,113 @@ const ProductDetailsMain = () => {
         </div>
       )}
     </section>
+  );
+};
+
+const ProductDetailsMain = () => {
+  const { slug } = useParams();
+  const location = useLocation();
+  const stateProduct =
+    location.state?.product &&
+    (!slug || location.state.product.slug === slug)
+      ? location.state.product
+      : null;
+
+  const [product, setProduct] = useState(stateProduct);
+  const [relatedList, setRelatedList] = useState([]);
+  const [loading, setLoading] = useState(!stateProduct);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const loadProduct = async () => {
+      try {
+        if (!stateProduct) setLoading(true);
+        setError("");
+        const fetchOne = async () => {
+          if (slug) {
+            const res = await fetch(`${API_URL}/products/slug/${encodeURIComponent(slug)}`);
+            const json = await res.json().catch(() => null);
+            if (!res.ok || !json?.success) {
+              throw new Error(json?.message || "Product not found");
+            }
+            return mapProduct(json.data);
+          }
+          const res = await fetch(`${API_URL}/products?status=Active`);
+          const json = await res.json().catch(() => null);
+          if (!res.ok || !json?.success) {
+            throw new Error(json?.message || "Product not found");
+          }
+          const first = Array.isArray(json.data) ? json.data[0] : null;
+          return first ? mapProduct(first) : null;
+        };
+
+        const fetchAllActive = async () => {
+          const res = await fetch(`${API_URL}/products?status=Active`);
+          const json = await res.json().catch(() => null);
+          if (!res.ok || !json?.success || !Array.isArray(json.data)) return [];
+          return json.data.map(mapProduct);
+        };
+
+        const [fetched, allActive] = await Promise.all([
+          fetchOne(),
+          fetchAllActive().catch(() => []),
+        ]);
+        if (!active) return;
+        if (!fetched) {
+          setError("Product not found");
+          setProduct(null);
+        } else {
+          setProduct(fetched);
+        }
+        setRelatedList(allActive);
+      } catch (err) {
+        if (!active) return;
+        if (!stateProduct) {
+          setError(err?.message || "Could not load product");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadProduct();
+    return () => {
+      active = false;
+    };
+  }, [slug, stateProduct]);
+
+  if (loading && !product) {
+    return (
+      <section className="ProductDetailsMain">
+        <div style={{ textAlign: "center", padding: "60px 20px" }}>
+          <h2>Loading product details...</h2>
+        </div>
+      </section>
+    );
+  }
+
+  if (error || !product) {
+    return (
+      <section className="ProductDetailsMain">
+        <div style={{ textAlign: "center", padding: "60px 20px" }}>
+          <h2>{error || "Product not found"}</h2>
+          <p style={{ margin: "12px 0 20px" }}>
+            This product may be unavailable or removed.
+          </p>
+          <Link to="/product" className="ProductDetailsMainAddButton" style={{ display: "inline-flex", textDecoration: "none" }}>
+            Back to Products
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <ProductDetailsContent
+      key={product.slug || product.id}
+      product={product}
+      relatedList={relatedList}
+    />
   );
 };
 

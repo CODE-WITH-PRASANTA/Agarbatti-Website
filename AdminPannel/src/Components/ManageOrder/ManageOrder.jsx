@@ -1,5 +1,66 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import './ManageOrder.css'
+
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+const BACKEND_ORIGIN = API_URL.replace(/\/api$/, '')
+const ORDERS_URL = `${API_URL}/orders`
+
+const parseJsonResponse = async (res, fallbackMessage) => {
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.message || fallbackMessage)
+  }
+  return data
+}
+
+const resolveImageSrc = (img) => {
+  if (!img || typeof img !== 'string') return ''
+  if (/^(https?:|data:|blob:)/i.test(img)) return img
+  if (img.startsWith('/uploads')) return `${BACKEND_ORIGIN}${img}`
+  return ''
+}
+
+const mapApiOrder = (o) => {
+  const addr = o.shippingAddress || {}
+  const parts = [addr.line, addr.city, addr.state].filter(Boolean)
+  const fullAddress = addr.pin
+    ? `${parts.join(', ')}${parts.length ? ' - ' : ''}${addr.pin}`
+    : parts.join(', ')
+
+  return {
+    id: o._id,
+    orderNo: o.orderNo,
+    ts: o.createdAt ? new Date(o.createdAt).getTime() : Date.now(),
+    customer: {
+      name: o.customerName || 'Customer',
+      phone: o.customerPhone ? `+91 ${o.customerPhone}` : '—',
+      email: o.customerEmail || '—',
+      city: addr.city || '—',
+      fullAddress: fullAddress || addr.city || '—',
+    },
+    items: Array.isArray(o.items)
+      ? o.items.map((it) => ({
+          name: it.name || 'Devguru Fragrance',
+          qty: Number(it.qty) || 1,
+          price: Number(it.price) || 0,
+          total: Number(it.total) || 0,
+          image: it.image || '',
+          fragrance: it.fragrance || 'Incense',
+        }))
+      : [],
+    subtotal: Number(o.subtotal) || 0,
+    discount: Number(o.discount) || 0,
+    shippingFee: Number(o.shippingFee) || 0,
+    couponCode: o.couponCode || '',
+    amount: Number(o.totalAmount) || 0,
+    pay: o.paymentMethod || 'COD',
+    paymentStatus: o.paymentStatus || 'Pending',
+    razorpayOrderId: o.razorpayOrderId || '',
+    razorpayPaymentId: o.razorpayPaymentId || '',
+    status: o.status || 'Pending',
+    notes: o.notes || '',
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /*  Icons                                                              */
@@ -147,15 +208,22 @@ const ManageOrderLotus = () => (
 )
 
 /* ------------------------------------------------------------------ */
-/*  Data                                                               */
+/*  Options                                                            */
 /* ------------------------------------------------------------------ */
-const STATUSES = ['Delivered', 'Processing', 'Pending', 'Cancelled']
-const PAYMENTS = ['UPI', 'Card', 'COD']
+const STATUSES = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']
+const PAYMENTS = ['Razorpay', 'UPI', 'Card', 'COD']
+const PAYMENT_STATUSES = ['Paid', 'Pending', 'Failed']
 
-const STATUS_OPTIONS = [{ value: 'All Status', label: 'All Status' }, ...STATUSES.map((s) => ({ value: s, label: s }))]
+const STATUS_OPTIONS = [
+  { value: 'All Status', label: 'All Status' },
+  ...STATUSES.map((s) => ({ value: s, label: s })),
+]
 const PAYMENT_OPTIONS = [
   { value: 'All Payment Method', label: 'All Payment Method' },
-  ...PAYMENTS.map((p) => ({ value: p, label: p === 'COD' ? 'Cash on Delivery' : p === 'Card' ? 'Card' : 'UPI' })),
+  ...PAYMENTS.map((p) => ({
+    value: p,
+    label: p === 'COD' ? 'Cash on Delivery' : p,
+  })),
 ]
 const TIME_OPTIONS = [
   { value: 'all', label: 'All Time' },
@@ -165,6 +233,7 @@ const TIME_OPTIONS = [
   { value: '30', label: 'Last 30 Days' },
 ]
 const RANGE_OPTIONS = [
+  { value: 'all', label: 'All Orders' },
   { value: '7', label: 'Last 7 Days' },
   { value: '30', label: 'Last 30 Days' },
   { value: '90', label: 'Last 90 Days' },
@@ -174,113 +243,7 @@ const PAGE_SIZE_OPTIONS = [
   { value: 10, label: '10 / page' },
   { value: 20, label: '20 / page' },
 ]
-const TREND = {
-  7: { total: 9.8, delivered: 11.2, processing: 6.4, pending: 4.9 },
-  30: { total: 12.5, delivered: 14.2, processing: 8.1, pending: 6.7 },
-  90: { total: 15.3, delivered: 16.8, processing: 10.2, pending: 8.4 },
-}
-const STATUS_STEP = { Pending: 0, Processing: 1, Delivered: 2 }
-
-const PRODUCTS = [
-  { name: 'Sandalwood Premium', cat: 'Premium', emoji: '🪔' },
-  { name: 'Rose Fragrance', cat: 'Floral', emoji: '🌹' },
-  { name: 'Divine Pooja Sticks', cat: 'Religious', emoji: '🕯️' },
-  { name: 'Lavender Premium', cat: 'Aromatic', emoji: '🪻' },
-  { name: 'Jasmine Bliss', cat: 'Floral', emoji: '🌼' },
-  { name: 'Champa Classic', cat: 'Floral', emoji: '🌸' },
-  { name: 'Oud Royal', cat: 'Premium', emoji: '🪔' },
-  { name: 'Chandan Pure', cat: 'Woody', emoji: '🪵' },
-  { name: 'Tulsi Calm', cat: 'Herbal', emoji: '🌿' },
-  { name: 'Nag Champa Gold', cat: 'Aromatic', emoji: '🪻' },
-  { name: 'Loban Divine', cat: 'Religious', emoji: '🕯️' },
-  { name: 'Cedar Signature', cat: 'Woody', emoji: '🪵' },
-  { name: 'Kesar Royal', cat: 'Premium', emoji: '🪔' },
-  { name: 'Mogra Bliss', cat: 'Floral', emoji: '🌼' },
-  { name: 'Guggul Pure', cat: 'Religious', emoji: '🕯️' },
-  { name: 'Mint Calm', cat: 'Herbal', emoji: '🌿' },
-]
-const PRODUCT_MAP = PRODUCTS.reduce((m, p) => ({ ...m, [p.name]: p }), {})
-
-const FIRST_NAMES = ['Rahul', 'Priya', 'Amit', 'Sneha', 'Rohit', 'Ananya', 'Vikram', 'Neha', 'Arjun', 'Pooja', 'Sanjay', 'Kavya', 'Manish', 'Divya', 'Suresh', 'Ritu', 'Deepak', 'Meera', 'Nikhil', 'Isha', 'Soumya', 'Biswajit', 'Smruti', 'Debasis']
-const LAST_NAMES = ['Sharma', 'Das', 'Kumar', 'Patel', 'Kapoor', 'Mishra', 'Singh', 'Nayak', 'Gupta', 'Mohanty', 'Verma', 'Panda', 'Reddy', 'Joshi', 'Behera', 'Rao']
-const CITIES = ['Bhubaneswar', 'Cuttack', 'Puri', 'Mumbai', 'Delhi', 'Bengaluru', 'Kolkata', 'Pune', 'Jaipur', 'Ahmedabad', 'Chennai', 'Hyderabad']
-const NOTES = [
-  '<p>Customer asked for <b>gift wrapping</b>.</p>',
-  '<p>Please deliver <i>after 6 PM</i>.</p>',
-  '<p>Repeat customer. Add a free sample pack.</p><ul><li>Sandalwood</li><li>Rose</li></ul>',
-  '<p>Call before delivery. Gate code is shared by phone.</p>',
-]
-
-const seededRandom = (seed) => {
-  let s = seed
-  return () => {
-    s = (s * 9301 + 49297) % 233280
-    return s / 233280
-  }
-}
-
-const makePerson = (name, rand) => ({
-  name,
-  phone: `+91 9${Math.floor(100000000 + rand() * 899999999)}`.replace(/^(\+91 \d{5})(\d+)/, '$1 $2'),
-  email: `${name.toLowerCase().replace(/\s+/g, '.')}@example.com`,
-  city: CITIES[Math.floor(rand() * CITIES.length)],
-})
-
-const buildOrders = (now) => {
-  const rand = seededRandom(7)
-  const TOTAL = 1248
-  const fixed = [
-    { name: 'Rahul Sharma', items: [{ name: 'Sandalwood Premium', qty: 2 }], amount: 1250, pay: 'UPI', status: 'Delivered' },
-    { name: 'Priya Das', items: [{ name: 'Rose Fragrance', qty: 1 }], amount: 850, pay: 'Card', status: 'Processing' },
-    { name: 'Amit Kumar', items: [{ name: 'Divine Pooja Sticks', qty: 3 }], amount: 2100, pay: 'COD', status: 'Pending' },
-    { name: 'Sneha Patel', items: [{ name: 'Lavender Premium', qty: 1 }], amount: 650, pay: 'UPI', status: 'Delivered' },
-    { name: 'Rohit Kapoor', items: [{ name: 'Jasmine Bliss', qty: 2 }], amount: 1180, pay: 'Card', status: 'Delivered' },
-  ]
-
-  // remaining statuses so the totals match 856 / 273 / 119
-  const pool = [
-    ...Array(853).fill('Delivered'),
-    ...Array(272).fill('Processing'),
-    ...Array(118).fill('Pending'),
-  ]
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1))
-    ;[pool[i], pool[j]] = [pool[j], pool[i]]
-  }
-
-  const list = []
-  let cursor = now - 25 * 60000
-  for (let i = 0; i < TOTAL; i++) {
-    const base = fixed[i]
-    let order
-    if (base) {
-      order = {
-        customer: makePerson(base.name, rand),
-        items: base.items,
-        amount: base.amount,
-        pay: base.pay,
-        status: base.status,
-        notes: '',
-      }
-    } else {
-      const name = `${FIRST_NAMES[Math.floor(rand() * FIRST_NAMES.length)]} ${LAST_NAMES[Math.floor(rand() * LAST_NAMES.length)]}`
-      const distinct = rand() < 0.28 ? 2 : 1
-      const picked = new Set()
-      while (picked.size < distinct) picked.add(PRODUCTS[Math.floor(rand() * PRODUCTS.length)].name)
-      order = {
-        customer: makePerson(name, rand),
-        items: [...picked].map((p) => ({ name: p, qty: 1 + Math.floor(rand() * 2) })),
-        amount: Math.round((300 + rand() * 3200) / 10) * 10,
-        pay: PAYMENTS[Math.floor(rand() * PAYMENTS.length)],
-        status: pool[i - fixed.length],
-        notes: rand() < 0.11 ? NOTES[Math.floor(rand() * NOTES.length)] : '',
-      }
-    }
-    list.push({ id: TOTAL - i, ts: cursor, ...order })
-    cursor -= Math.round((18 + rand() * 28) * 60000)
-  }
-  return list
-}
+const STATUS_STEP = { Pending: 0, Processing: 1, Shipped: 1, Delivered: 2 }
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -288,8 +251,8 @@ const buildOrders = (now) => {
 const DAY = 86400000
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-const formatPrice = (n) => `₹${Number(n).toLocaleString('en-IN')}`
-const formatNumber = (n) => Number(n).toLocaleString('en-IN')
+const formatPrice = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`
+const formatNumber = (n) => Number(n || 0).toLocaleString('en-IN')
 const pad = (n) => String(n).padStart(2, '0')
 
 const formatDate = (ts) => {
@@ -303,19 +266,23 @@ const formatTime = (ts) => {
   return `${pad(h % 12 || 12)}:${pad(d.getMinutes())} ${h >= 12 ? 'PM' : 'AM'}`
 }
 
-const orderCode = (id) => `#AGB-${id}`
-const itemCount = (o) => o.items.reduce((s, i) => s + i.qty, 0)
-const slug = (s) => String(s).toLowerCase()
+const orderCode = (o) =>
+  o?.orderNo
+    ? `#ORD-${String(o.orderNo).padStart(4, '0')}`
+    : `#${String(o?.id || '').slice(-6).toUpperCase()}`
+
+const itemCount = (o) => (o.items || []).reduce((s, i) => s + (Number(i.qty) || 1), 0)
+const slug = (s) => String(s || '').toLowerCase()
 const initials = (name) =>
-  name
-    .split(' ')
+  String(name || 'C')
+    .trim()
+    .split(/\s+/)
     .map((w) => w[0])
     .slice(0, 2)
     .join('')
     .toUpperCase()
-const tone = (name) => [...name].reduce((s, c) => s + c.charCodeAt(0), 0) % 6
+const tone = (name) => [...String(name || '')].reduce((s, c) => s + c.charCodeAt(0), 0) % 6
 
-// basic sanitiser so pasted html cannot run scripts
 const sanitizeHtml = (html) => {
   const doc = new DOMParser().parseFromString(html || '', 'text/html')
   doc.querySelectorAll('script, style, iframe, object, embed, link, meta').forEach((n) => n.remove())
@@ -350,21 +317,41 @@ const useOutsideClick = (ref, handler, active = true) => {
 }
 
 const downloadCsv = (list) => {
-  const head = ['Order ID', 'Customer', 'Phone', 'Email', 'Products', 'Items', 'Amount (INR)', 'Payment', 'Status', 'Order Date', 'Order Time']
+  const head = [
+    'Order ID',
+    'Customer',
+    'Phone',
+    'Email',
+    'Delivery Address',
+    'Products',
+    'Items',
+    'Amount (INR)',
+    'Payment Method',
+    'Payment Status',
+    'Razorpay Payment ID',
+    'Status',
+    'Order Date',
+    'Order Time',
+  ]
   const rows = list.map((o) => [
-    orderCode(o.id),
+    orderCode(o),
     o.customer.name,
     o.customer.phone,
     o.customer.email,
+    o.customer.fullAddress,
     o.items.map((i) => `${i.name} x${i.qty}`).join('; '),
     itemCount(o),
     o.amount,
     o.pay,
+    o.paymentStatus,
+    o.razorpayPaymentId || '-',
     o.status,
     formatDate(o.ts),
     formatTime(o.ts),
   ])
-  const csv = [head, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+  const csv = [head, ...rows]
+    .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+    .join('\n')
   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -450,7 +437,6 @@ const ManageOrderEditor = ({ value, onChange }) => {
 
   useEffect(() => {
     if (ref.current) ref.current.innerHTML = sanitizeHtml(value)
-    // the editor owns its content after the first render
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -543,13 +529,24 @@ const ManageOrderModal = ({ title, subtitle, onClose, children, footer, size = '
   )
 }
 
-const ManageOrderThumb = ({ name, small = false }) => {
-  const p = PRODUCT_MAP[name] || { cat: 'Premium', emoji: '🪔' }
+const ManageOrderThumb = ({ name, image = '', small = false }) => {
+  const [imgFailed, setImgFailed] = useState(false)
+  const src = !imgFailed ? resolveImageSrc(image) : ''
+
   return (
-    <div className={`ManageOrder-thumb is-${slug(p.cat)} ${small ? 'is-small' : ''}`}>
-      <span className="ManageOrder-thumbEmoji" aria-hidden="true">
-        {p.emoji}
-      </span>
+    <div className={`ManageOrder-thumb is-premium ${small ? 'is-small' : ''}`}>
+      {src ? (
+        <img
+          src={src}
+          alt={name}
+          className="ManageOrder-thumbImg"
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        <span className="ManageOrder-thumbEmoji" aria-hidden="true">
+          🪔
+        </span>
+      )}
     </div>
   )
 }
@@ -565,27 +562,39 @@ const ManageOrderStatus = ({ status }) => (
   </span>
 )
 
-const ManageOrderPayment = ({ method }) => (
-  <span className="ManageOrder-payment">
-    {method === 'UPI' && (
-      <svg className="ManageOrder-paymentIcon" viewBox="0 0 26 14" width="26" height="14" aria-hidden="true">
-        <path d="M13 1.5 17 7l-4 5.5" fill="none" stroke="#f08a24" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M18.5 1.5 22.5 7l-4 5.5" fill="none" stroke="#2f9d4f" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M1.5 2v6a3 3 0 0 0 3 3H9" fill="none" stroke="#5b1f6e" strokeWidth="2.2" strokeLinecap="round" />
-      </svg>
-    )}
-    {method === 'Card' && (
-      <span className="ManageOrder-paymentIcon is-card">
-        <ManageOrderIcon name="card" size={20} />
+const ManageOrderPayment = ({ method, paymentStatus }) => (
+  <div className="ManageOrder-payCell">
+    <span className="ManageOrder-payment">
+      {method === 'Razorpay' && (
+        <span className="ManageOrder-paymentIcon is-razorpay" aria-hidden="true">
+          R
+        </span>
+      )}
+      {method === 'UPI' && (
+        <svg className="ManageOrder-paymentIcon" viewBox="0 0 26 14" width="26" height="14" aria-hidden="true">
+          <path d="M13 1.5 17 7l-4 5.5" fill="none" stroke="#f08a24" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M18.5 1.5 22.5 7l-4 5.5" fill="none" stroke="#2f9d4f" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M1.5 2v6a3 3 0 0 0 3 3H9" fill="none" stroke="#5b1f6e" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      )}
+      {method === 'Card' && (
+        <span className="ManageOrder-paymentIcon is-card">
+          <ManageOrderIcon name="card" size={20} />
+        </span>
+      )}
+      {method === 'COD' && (
+        <span className="ManageOrder-paymentIcon is-cash">
+          <ManageOrderIcon name="cash" size={20} />
+        </span>
+      )}
+      <span>{method}</span>
+    </span>
+    {paymentStatus && (
+      <span className={`ManageOrder-payBadge is-${slug(paymentStatus)}`}>
+        {paymentStatus}
       </span>
     )}
-    {method === 'COD' && (
-      <span className="ManageOrder-paymentIcon is-cash">
-        <ManageOrderIcon name="cash" size={20} />
-      </span>
-    )}
-    <span>{method}</span>
-  </span>
+  </div>
 )
 
 /* ------------------------------------------------------------------ */
@@ -593,19 +602,19 @@ const ManageOrderPayment = ({ method }) => (
 /* ------------------------------------------------------------------ */
 const TIMELINE = [
   { label: 'Order placed', sub: 'We received the order' },
-  { label: 'Processing', sub: 'Packing the items' },
+  { label: 'Processing', sub: 'Packing / shipping the items' },
   { label: 'Delivered', sub: 'Handed to the customer' },
 ]
 
 const ManageOrderView = ({ order, onClose, onEdit }) => {
-  const step = STATUS_STEP[order.status]
+  const step = STATUS_STEP[order.status] ?? 0
   const cancelled = order.status === 'Cancelled'
   const notesHtml = sanitizeHtml(order.notes)
 
   return (
     <ManageOrderModal
       size="lg"
-      title={`Order ${orderCode(order.id)}`}
+      title={`Order ${orderCode(order)}`}
       subtitle={`Placed on ${formatDate(order.ts)} at ${formatTime(order.ts)}`}
       onClose={onClose}
       footer={
@@ -645,7 +654,7 @@ const ManageOrderView = ({ order, onClose, onEdit }) => {
 
         <div className="ManageOrder-detailCols">
           <section className="ManageOrder-panel">
-            <h4 className="ManageOrder-panelTitle">Customer</h4>
+            <h4 className="ManageOrder-panelTitle">Customer & Delivery Address</h4>
             <div className="ManageOrder-person">
               <ManageOrderAvatar name={order.customer.name} large />
               <strong>{order.customer.name}</strong>
@@ -661,7 +670,7 @@ const ManageOrderView = ({ order, onClose, onEdit }) => {
               </li>
               <li>
                 <ManageOrderIcon name="pin" size={16} />
-                {order.customer.city}
+                {order.customer.fullAddress}
               </li>
             </ul>
           </section>
@@ -669,34 +678,52 @@ const ManageOrderView = ({ order, onClose, onEdit }) => {
           <section className="ManageOrder-panel">
             <h4 className="ManageOrder-panelTitle">Payment</h4>
             <div className="ManageOrder-payRow">
-              <ManageOrderPayment method={order.pay} />
+              <ManageOrderPayment method={order.pay} paymentStatus={order.paymentStatus} />
             </div>
             <dl className="ManageOrder-payList">
               <div>
-                <dt>Items</dt>
-                <dd>{itemCount(order)}</dd>
+                <dt>Subtotal</dt>
+                <dd>{formatPrice(order.subtotal || order.amount)}</dd>
+              </div>
+              {order.discount > 0 && (
+                <div>
+                  <dt>Discount {order.couponCode ? `(${order.couponCode})` : ''}</dt>
+                  <dd>− {formatPrice(order.discount)}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Shipping</dt>
+                <dd>{order.shippingFee > 0 ? formatPrice(order.shippingFee) : 'Free'}</dd>
               </div>
               <div>
                 <dt>Order total</dt>
                 <dd>{formatPrice(order.amount)}</dd>
               </div>
-              <div>
-                <dt>Payment status</dt>
-                <dd>{order.pay === 'COD' && order.status !== 'Delivered' ? 'Pay on delivery' : order.status === 'Cancelled' ? 'Not charged' : 'Paid'}</dd>
-              </div>
+              {order.razorpayPaymentId && (
+                <div>
+                  <dt>Razorpay Payment ID</dt>
+                  <dd className="ManageOrder-mono">{order.razorpayPaymentId}</dd>
+                </div>
+              )}
+              {order.razorpayOrderId && (
+                <div>
+                  <dt>Razorpay Order ID</dt>
+                  <dd className="ManageOrder-mono">{order.razorpayOrderId}</dd>
+                </div>
+              )}
             </dl>
           </section>
         </div>
 
         <section className="ManageOrder-panel">
-          <h4 className="ManageOrder-panelTitle">Products</h4>
+          <h4 className="ManageOrder-panelTitle">Products ({itemCount(order)})</h4>
           <ul className="ManageOrder-itemList">
-            {order.items.map((it) => (
-              <li key={it.name} className="ManageOrder-item">
-                <ManageOrderThumb name={it.name} small />
+            {order.items.map((it, idx) => (
+              <li key={`${it.name}-${idx}`} className="ManageOrder-item">
+                <ManageOrderThumb name={it.name} image={it.image} small />
                 <div className="ManageOrder-itemText">
                   <strong>{it.name}</strong>
-                  <span>{PRODUCT_MAP[it.name] ? PRODUCT_MAP[it.name].cat : 'Incense'}</span>
+                  <span>{it.fragrance || 'Incense'} · {formatPrice(it.price)} each</span>
                 </div>
                 <span className="ManageOrder-itemQty">× {it.qty}</span>
               </li>
@@ -720,13 +747,14 @@ const ManageOrderView = ({ order, onClose, onEdit }) => {
 /* ------------------------------------------------------------------ */
 /*  Edit modal                                                         */
 /* ------------------------------------------------------------------ */
-const ManageOrderEdit = ({ order, onSave, onClose }) => {
+const ManageOrderEdit = ({ order, onSave, onClose, saving }) => {
   const [form, setForm] = useState({
     name: order.customer.name,
     amount: String(order.amount),
     status: order.status,
     pay: order.pay,
-    notes: order.notes,
+    paymentStatus: order.paymentStatus || 'Pending',
+    notes: order.notes || '',
   })
   const [errors, setErrors] = useState({})
 
@@ -743,10 +771,11 @@ const ManageOrderEdit = ({ order, onSave, onClose }) => {
     setErrors(er)
     if (Object.keys(er).length) return
     onSave(order.id, {
-      customer: { ...order.customer, name: form.name.trim() },
-      amount: Number(form.amount),
+      customerName: form.name.trim(),
+      totalAmount: Number(form.amount),
       status: form.status,
-      pay: form.pay,
+      paymentMethod: form.pay,
+      paymentStatus: form.paymentStatus,
       notes: sanitizeHtml(form.notes),
     })
   }
@@ -754,16 +783,16 @@ const ManageOrderEdit = ({ order, onSave, onClose }) => {
   return (
     <ManageOrderModal
       size="lg"
-      title={`Edit ${orderCode(order.id)}`}
-      subtitle="Update the order details and save your changes."
+      title={`Edit ${orderCode(order)}`}
+      subtitle="Update the order details and save to database."
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="ManageOrder-btn is-ghost" onClick={onClose}>
+          <button type="button" className="ManageOrder-btn is-ghost" onClick={onClose} disabled={saving}>
             Cancel
           </button>
-          <button type="submit" form="ManageOrder-form" className="ManageOrder-btn is-gold">
-            Save changes
+          <button type="submit" form="ManageOrder-form" className="ManageOrder-btn is-gold" disabled={saving}>
+            {saving ? 'Saving...' : 'Save changes'}
           </button>
         </>
       }
@@ -771,7 +800,7 @@ const ManageOrderEdit = ({ order, onSave, onClose }) => {
       <form id="ManageOrder-form" className="ManageOrder-form" onSubmit={submit} noValidate>
         <div className="ManageOrder-field is-full">
           <label className="ManageOrder-label">Order status</label>
-          <div className="ManageOrder-choiceGrid" role="group" aria-label="Order status">
+          <div className="ManageOrder-choiceGrid is-five" role="group" aria-label="Order status">
             {STATUSES.map((s) => (
               <button
                 key={s}
@@ -812,7 +841,7 @@ const ManageOrderEdit = ({ order, onSave, onClose }) => {
           {errors.amount && <p className="ManageOrder-error">{errors.amount}</p>}
         </div>
 
-        <div className="ManageOrder-field is-full">
+        <div className="ManageOrder-field">
           <label className="ManageOrder-label">Payment method</label>
           <ManageOrderDropdown
             className="is-form"
@@ -820,6 +849,17 @@ const ManageOrderEdit = ({ order, onSave, onClose }) => {
             onChange={(v) => set('pay', v)}
             options={PAYMENT_OPTIONS.slice(1)}
             ariaLabel="Payment method"
+          />
+        </div>
+
+        <div className="ManageOrder-field">
+          <label className="ManageOrder-label">Payment status</label>
+          <ManageOrderDropdown
+            className="is-form"
+            value={form.paymentStatus}
+            onChange={(v) => set('paymentStatus', v)}
+            options={PAYMENT_STATUSES.map((ps) => ({ value: ps, label: ps }))}
+            ariaLabel="Payment status"
           />
         </div>
 
@@ -835,7 +875,7 @@ const ManageOrderEdit = ({ order, onSave, onClose }) => {
 /* ------------------------------------------------------------------ */
 /*  Delete confirm                                                     */
 /* ------------------------------------------------------------------ */
-const ManageOrderConfirm = ({ items, onCancel, onConfirm }) => {
+const ManageOrderConfirm = ({ items, onCancel, onConfirm, deleting }) => {
   const single = items.length === 1
   return (
     <ManageOrderModal
@@ -844,12 +884,12 @@ const ManageOrderConfirm = ({ items, onCancel, onConfirm }) => {
       onClose={onCancel}
       footer={
         <>
-          <button type="button" className="ManageOrder-btn is-ghost" onClick={onCancel}>
+          <button type="button" className="ManageOrder-btn is-ghost" onClick={onCancel} disabled={deleting}>
             Keep {single ? 'order' : 'orders'}
           </button>
-          <button type="button" className="ManageOrder-btn is-danger" onClick={onConfirm}>
+          <button type="button" className="ManageOrder-btn is-danger" onClick={onConfirm} disabled={deleting}>
             <ManageOrderIcon name="trash" size={16} />
-            Delete
+            {deleting ? 'Deleting...' : 'Delete'}
           </button>
         </>
       }
@@ -861,10 +901,10 @@ const ManageOrderConfirm = ({ items, onCancel, onConfirm }) => {
         <p className="ManageOrder-confirmText">
           {single ? (
             <>
-              Order <strong>{orderCode(items[0].id)}</strong> by {items[0].customer.name} will be removed. This can&apos;t be undone.
+              Order <strong>{orderCode(items[0])}</strong> by {items[0].customer.name} will be permanently removed from the database.
             </>
           ) : (
-            <>The selected orders will be removed. This can&apos;t be undone.</>
+            <>The {items.length} selected orders will be permanently removed from the database.</>
           )}
         </p>
       </div>
@@ -876,69 +916,112 @@ const ManageOrderConfirm = ({ items, onCancel, onConfirm }) => {
 /*  Main component                                                     */
 /* ------------------------------------------------------------------ */
 const ManageOrder = () => {
-  const nowRef = useRef(Date.now())
-  const [orders, setOrders] = useState(() => buildOrders(nowRef.current))
-  const [range, setRange] = useState('30')
+  const [orders, setOrders] = useState([])
+  const [loading, setLoading] = useState(Boolean(API_URL))
+  const [saving, setSaving] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [range, setRange] = useState('all')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('All Status')
   const [payment, setPayment] = useState('All Payment Method')
   const [time, setTime] = useState('all')
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(5)
+  const [pageSize, setPageSize] = useState(10)
   const [selected, setSelected] = useState(() => new Set())
   const [modal, setModal] = useState(null)
   const [toasts, setToasts] = useState([])
+  const [nowTs, setNowTs] = useState(() => Date.now())
   const selectAllRef = useRef(null)
 
-  const toast = useCallback((message, tone = 'success') => {
+  const toast = useCallback((message, toneType = 'success') => {
     const id = Date.now() + Math.random()
-    setToasts((t) => [...t, { id, message, tone }])
+    setToasts((t) => [...t, { id, message, tone: toneType }])
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3000)
+  }, [])
+
+  const fetchOrders = useCallback(async () => {
+    if (!API_URL) {
+      setLoading(false)
+      setLoadError('VITE_API_URL is not configured')
+      return
+    }
+    try {
+      setLoading(true)
+      setLoadError('')
+      const res = await fetch(ORDERS_URL)
+      const result = await parseJsonResponse(res, 'Failed to fetch orders')
+      const mapped = Array.isArray(result.data) ? result.data.map(mapApiOrder) : []
+      setOrders(mapped)
+      setNowTs(Date.now())
+    } catch (err) {
+      setLoadError(err?.message || 'Unable to load orders from server')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!API_URL) return undefined
+    let active = true
+    fetch(ORDERS_URL)
+      .then((res) => parseJsonResponse(res, 'Failed to fetch orders'))
+      .then((result) => {
+        if (!active) return
+        const mapped = Array.isArray(result.data) ? result.data.map(mapApiOrder) : []
+        setOrders(mapped)
+        setNowTs(Date.now())
+        setLoadError('')
+      })
+      .catch((err) => {
+        if (active) setLoadError(err?.message || 'Unable to load orders from server')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
   /* orders inside the chosen dashboard period */
   const inRange = useMemo(() => {
-    const cutoff = nowRef.current - Number(range) * DAY
+    if (range === 'all') return orders
+    const cutoff = nowTs - Number(range) * DAY
     return orders.filter((o) => o.ts >= cutoff)
-  }, [orders, range])
+  }, [orders, range, nowTs])
 
   const stats = useMemo(() => {
     const count = (s) => inRange.filter((o) => o.status === s).length
     return {
       total: inRange.length,
       delivered: count('Delivered'),
-      processing: count('Processing'),
+      processing: count('Processing') + count('Shipped'),
       pending: count('Pending'),
     }
   }, [inRange])
 
   /* table filters */
   const filtered = useMemo(() => {
-    const now = nowRef.current
-    const todayStart = new Date(now).setHours(0, 0, 0, 0)
+    const todayStart = new Date(nowTs).setHours(0, 0, 0, 0)
     const q = search.trim().toLowerCase().replace(/^#/, '')
     return inRange.filter((o) => {
       if (status !== 'All Status' && o.status !== status) return false
       if (payment !== 'All Payment Method' && o.pay !== payment) return false
       if (time === 'today' && o.ts < todayStart) return false
       if (time === 'yesterday' && !(o.ts >= todayStart - DAY && o.ts < todayStart)) return false
-      if ((time === '7' || time === '30') && o.ts < now - Number(time) * DAY) return false
+      if ((time === '7' || time === '30') && o.ts < nowTs - Number(time) * DAY) return false
       if (q) {
-        const hay = `${orderCode(o.id)} ${o.customer.name} ${o.items.map((i) => i.name).join(' ')}`.toLowerCase()
+        const hay = `${orderCode(o)} ${o.customer.name} ${o.customer.email} ${o.customer.phone} ${o.razorpayPaymentId} ${o.items.map((i) => i.name).join(' ')}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
     })
-  }, [inRange, search, status, payment, time])
+  }, [inRange, search, status, payment, time, nowTs])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentPage = Math.min(page, totalPages)
   const startIdx = (currentPage - 1) * pageSize
   const rows = filtered.slice(startIdx, startIdx + pageSize)
-
-  useEffect(() => {
-    setPage(1)
-  }, [search, status, payment, time, range, pageSize])
 
   /* selection */
   const allOnPage = rows.length > 0 && rows.every((r) => selected.has(r.id))
@@ -950,7 +1033,8 @@ const ManageOrder = () => {
   const toggleRow = (id) =>
     setSelected((s) => {
       const n = new Set(s)
-      n.has(id) ? n.delete(id) : n.add(id)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
       return n
     })
 
@@ -962,29 +1046,85 @@ const ManageOrder = () => {
       return n
     })
 
-  /* actions */
-  const bulkStatus = (next) => {
-    setOrders((list) => list.map((o) => (selected.has(o.id) ? { ...o, status: next } : o)))
-    toast(`${selected.size} order${selected.size > 1 ? 's' : ''} marked ${next.toLowerCase()}`)
-    setSelected(new Set())
+  /* actions wired to backend API */
+  const bulkStatus = async (nextStatus) => {
+    const ids = [...selected]
+    if (!ids.length) return
+    try {
+      setSaving(true)
+      const res = await fetch(`${ORDERS_URL}/bulk/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, status: nextStatus }),
+      })
+      await parseJsonResponse(res, 'Failed to update status')
+      toast(`${ids.length} order${ids.length > 1 ? 's' : ''} marked ${nextStatus.toLowerCase()}`)
+      setSelected(new Set())
+      await fetchOrders()
+    } catch (err) {
+      toast(err?.message || 'Unable to update selected orders', 'danger')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const saveOrder = (id, patch) => {
-    setOrders((list) => list.map((o) => (o.id === id ? { ...o, ...patch } : o)))
-    toast(`${orderCode(id)} updated`)
-    setModal(null)
+  const saveOrder = async (id, patch) => {
+    try {
+      setSaving(true)
+      const res = await fetch(`${ORDERS_URL}/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      })
+      const result = await parseJsonResponse(res, 'Failed to update order')
+      const updated = mapApiOrder(result.data)
+      setOrders((list) => list.map((o) => (o.id === id ? updated : o)))
+      toast(`${orderCode(updated)} updated`)
+      setModal(null)
+    } catch (err) {
+      toast(err?.message || 'Unable to save changes', 'danger')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const confirmDelete = () => {
-    const ids = new Set(modal.items.map((i) => i.id))
-    setOrders((list) => list.filter((o) => !ids.has(o.id)))
-    setSelected((s) => {
-      const n = new Set(s)
-      ids.forEach((id) => n.delete(id))
-      return n
-    })
-    toast(ids.size === 1 ? `${orderCode(modal.items[0].id)} deleted` : `${ids.size} orders deleted`, 'danger')
-    setModal(null)
+  const confirmDelete = async () => {
+    const targetItems = modal?.items || []
+    const ids = targetItems.map((i) => i.id)
+    if (!ids.length) return
+
+    try {
+      setSaving(true)
+      if (ids.length === 1) {
+        const res = await fetch(`${ORDERS_URL}/${ids[0]}`, { method: 'DELETE' })
+        await parseJsonResponse(res, 'Failed to delete order')
+      } else {
+        const res = await fetch(`${ORDERS_URL}/bulk/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids }),
+        })
+        await parseJsonResponse(res, 'Failed to delete orders')
+      }
+      const idSet = new Set(ids)
+      setOrders((list) => list.filter((o) => !idSet.has(o.id)))
+      setSelected((s) => {
+        const n = new Set(s)
+        ids.forEach((id) => n.delete(id))
+        return n
+      })
+      toast(
+        ids.length === 1
+          ? `${orderCode(targetItems[0])} deleted`
+          : `${ids.length} orders deleted`,
+        'danger'
+      )
+      setModal(null)
+    } catch (err) {
+      toast(err?.message || 'Failed to delete order(s)', 'danger')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const exportOrders = () => {
@@ -1003,17 +1143,17 @@ const ManageOrder = () => {
     setStatus('All Status')
     setPayment('All Payment Method')
     setTime('all')
+    setPage(1)
     toast('Filters cleared', 'info')
   }
 
   const closeModal = useCallback(() => setModal(null), [])
-  const trend = TREND[range]
 
   const STAT_CARDS = [
-    { key: 'total', label: 'Total Orders', value: stats.total, trend: trend.total, icon: 'cart', filter: 'All Status' },
-    { key: 'delivered', label: 'Delivered', value: stats.delivered, trend: trend.delivered, icon: 'checkCircle', filter: 'Delivered' },
-    { key: 'processing', label: 'Processing', value: stats.processing, trend: trend.processing, icon: 'clock', filter: 'Processing' },
-    { key: 'pending', label: 'Pending', value: stats.pending, trend: trend.pending, icon: 'hourglass', filter: 'Pending' },
+    { key: 'total', label: 'Total Orders', value: stats.total, icon: 'cart', filter: 'All Status' },
+    { key: 'delivered', label: 'Delivered', value: stats.delivered, icon: 'checkCircle', filter: 'Delivered' },
+    { key: 'processing', label: 'Processing', value: stats.processing, icon: 'clock', filter: 'Processing' },
+    { key: 'pending', label: 'Pending', value: stats.pending, icon: 'hourglass', filter: 'Pending' },
   ]
 
   return (
@@ -1024,18 +1164,23 @@ const ManageOrder = () => {
           <ManageOrderLotus />
           <div>
             <h1 className="ManageOrder-title">Manage Orders</h1>
-            <p className="ManageOrder-subtitle">View and manage all customer orders.</p>
+            <p className="ManageOrder-subtitle">View and manage all customer &amp; Razorpay orders from the database.</p>
           </div>
         </div>
-        <ManageOrderDropdown
-          className="is-range"
-          value={range}
-          onChange={setRange}
-          options={RANGE_OPTIONS}
-          ariaLabel="Date range"
-          icon="calendar"
-          align="right"
-        />
+        <div className="ManageOrder-headerRight">
+          <ManageOrderDropdown
+            className="is-range"
+            value={range}
+            onChange={(val) => {
+              setRange(val)
+              setPage(1)
+            }}
+            options={RANGE_OPTIONS}
+            ariaLabel="Date range"
+            icon="calendar"
+            align="right"
+          />
+        </div>
       </header>
 
       {/* Stats */}
@@ -1045,7 +1190,10 @@ const ManageOrder = () => {
             key={s.key}
             type="button"
             className={`ManageOrder-statCard is-${s.key} ${status === s.filter ? 'is-active' : ''}`}
-            onClick={() => setStatus(s.filter)}
+            onClick={() => {
+              setStatus(s.filter)
+              setPage(1)
+            }}
             aria-pressed={status === s.filter}
             title={`Show ${s.label.toLowerCase()}`}
           >
@@ -1056,7 +1204,6 @@ const ManageOrder = () => {
               <span className="ManageOrder-statLabel">{s.label}</span>
               <span className="ManageOrder-statRow">
                 <strong className="ManageOrder-statValue">{formatNumber(s.value)}</strong>
-                <span className="ManageOrder-trend">↑ {s.trend}%</span>
               </span>
             </span>
           </button>
@@ -1070,14 +1217,44 @@ const ManageOrder = () => {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by order ID, customer name..."
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+            placeholder="Search by order ID, customer, email, payment ID..."
             aria-label="Search orders"
           />
         </div>
-        <ManageOrderDropdown className="is-toolbar" value={status} onChange={setStatus} options={STATUS_OPTIONS} ariaLabel="Filter by status" />
-        <ManageOrderDropdown className="is-toolbar is-wide" value={payment} onChange={setPayment} options={PAYMENT_OPTIONS} ariaLabel="Filter by payment method" />
-        <ManageOrderDropdown className="is-toolbar" value={time} onChange={setTime} options={TIME_OPTIONS} ariaLabel="Filter by time" />
+        <ManageOrderDropdown
+          className="is-toolbar"
+          value={status}
+          onChange={(val) => {
+            setStatus(val)
+            setPage(1)
+          }}
+          options={STATUS_OPTIONS}
+          ariaLabel="Filter by status"
+        />
+        <ManageOrderDropdown
+          className="is-toolbar is-wide"
+          value={payment}
+          onChange={(val) => {
+            setPayment(val)
+            setPage(1)
+          }}
+          options={PAYMENT_OPTIONS}
+          ariaLabel="Filter by payment method"
+        />
+        <ManageOrderDropdown
+          className="is-toolbar"
+          value={time}
+          onChange={(val) => {
+            setTime(val)
+            setPage(1)
+          }}
+          options={TIME_OPTIONS}
+          ariaLabel="Filter by time"
+        />
         {hasFilter && (
           <button type="button" className="ManageOrder-btn is-ghost" onClick={resetFilters}>
             Reset
@@ -1094,18 +1271,19 @@ const ManageOrder = () => {
         <div className="ManageOrder-bulk" role="status">
           <span className="ManageOrder-bulkCount">{selected.size} selected</span>
           <div className="ManageOrder-bulkActions">
-            <button type="button" className="ManageOrder-btn is-ghost is-sm" onClick={() => bulkStatus('Delivered')}>
+            <button type="button" className="ManageOrder-btn is-ghost is-sm" disabled={saving} onClick={() => bulkStatus('Delivered')}>
               Mark delivered
             </button>
-            <button type="button" className="ManageOrder-btn is-ghost is-sm" onClick={() => bulkStatus('Processing')}>
+            <button type="button" className="ManageOrder-btn is-ghost is-sm" disabled={saving} onClick={() => bulkStatus('Processing')}>
               Mark processing
             </button>
-            <button type="button" className="ManageOrder-btn is-ghost is-sm" onClick={() => bulkStatus('Pending')}>
+            <button type="button" className="ManageOrder-btn is-ghost is-sm" disabled={saving} onClick={() => bulkStatus('Pending')}>
               Mark pending
             </button>
             <button
               type="button"
               className="ManageOrder-btn is-danger is-sm"
+              disabled={saving}
               onClick={() => setModal({ type: 'delete', items: orders.filter((o) => selected.has(o.id)) })}
             >
               <ManageOrderIcon name="trash" size={15} />
@@ -1115,6 +1293,16 @@ const ManageOrder = () => {
               Clear
             </button>
           </div>
+        </div>
+      )}
+
+      {loadError && (
+        <div className="ManageOrder-cancelBanner" style={{ marginBottom: 14 }}>
+          <ManageOrderIcon name="warning" size={20} />
+          <span>{loadError}</span>
+          <button type="button" className="ManageOrder-btn is-ghost is-sm" onClick={fetchOrders} style={{ marginLeft: 'auto' }}>
+            Retry
+          </button>
         </div>
       )}
 
@@ -1134,7 +1322,7 @@ const ManageOrder = () => {
                 <th>Customer</th>
                 <th>Products</th>
                 <th>Amount</th>
-                <th>Payment Method</th>
+                <th>Payment</th>
                 <th>Status</th>
                 <th>Order Date</th>
                 <th className="ManageOrder-colActions">Actions</th>
@@ -1142,27 +1330,30 @@ const ManageOrder = () => {
             </thead>
             <tbody>
               {rows.map((o) => {
-                const first = o.items[0]
+                const first = o.items[0] || { name: 'Devguru Order', image: '' }
                 return (
                   <tr key={o.id} className={selected.has(o.id) ? 'is-selected' : ''}>
                     <td className="ManageOrder-colCheck">
                       <label className="ManageOrder-check">
-                        <input type="checkbox" checked={selected.has(o.id)} onChange={() => toggleRow(o.id)} aria-label={`Select ${orderCode(o.id)}`} />
+                        <input type="checkbox" checked={selected.has(o.id)} onChange={() => toggleRow(o.id)} aria-label={`Select ${orderCode(o)}`} />
                         <span className="ManageOrder-checkBox" />
                       </label>
                     </td>
                     <td className="ManageOrder-cellId">
-                      <span className="ManageOrder-orderId">{orderCode(o.id)}</span>
+                      <span className="ManageOrder-orderId">{orderCode(o)}</span>
                     </td>
                     <td className="ManageOrder-cellCustomer">
                       <div className="ManageOrder-customer">
                         <ManageOrderAvatar name={o.customer.name} />
-                        <strong className="ManageOrder-customerName">{o.customer.name}</strong>
+                        <div className="ManageOrder-customerMeta">
+                          <strong className="ManageOrder-customerName">{o.customer.name}</strong>
+                          <small className="ManageOrder-customerPhone">{o.customer.phone}</small>
+                        </div>
                       </div>
                     </td>
                     <td className="ManageOrder-cellProducts">
                       <div className="ManageOrder-product">
-                        <ManageOrderThumb name={first.name} />
+                        <ManageOrderThumb name={first.name} image={first.image} />
                         <div className="ManageOrder-productText">
                           <strong className="ManageOrder-productName">
                             {first.name}
@@ -1178,7 +1369,7 @@ const ManageOrder = () => {
                       {formatPrice(o.amount)}
                     </td>
                     <td data-label="Payment">
-                      <ManageOrderPayment method={o.pay} />
+                      <ManageOrderPayment method={o.pay} paymentStatus={o.paymentStatus} />
                     </td>
                     <td data-label="Status">
                       <ManageOrderStatus status={o.status} />
@@ -1189,13 +1380,13 @@ const ManageOrder = () => {
                     </td>
                     <td className="ManageOrder-cellActions">
                       <div className="ManageOrder-actions">
-                        <button type="button" className="ManageOrder-action is-view" title="View" aria-label={`View ${orderCode(o.id)}`} onClick={() => setModal({ type: 'view', order: o })}>
+                        <button type="button" className="ManageOrder-action is-view" title="View" aria-label={`View ${orderCode(o)}`} onClick={() => setModal({ type: 'view', order: o })}>
                           <ManageOrderIcon name="eye" size={16} />
                         </button>
-                        <button type="button" className="ManageOrder-action is-edit" title="Edit" aria-label={`Edit ${orderCode(o.id)}`} onClick={() => setModal({ type: 'edit', order: o })}>
+                        <button type="button" className="ManageOrder-action is-edit" title="Edit" aria-label={`Edit ${orderCode(o)}`} onClick={() => setModal({ type: 'edit', order: o })}>
                           <ManageOrderIcon name="edit" size={16} />
                         </button>
-                        <button type="button" className="ManageOrder-action is-delete" title="Delete" aria-label={`Delete ${orderCode(o.id)}`} onClick={() => setModal({ type: 'delete', items: [o] })}>
+                        <button type="button" className="ManageOrder-action is-delete" title="Delete" aria-label={`Delete ${orderCode(o)}`} onClick={() => setModal({ type: 'delete', items: [o] })}>
                           <ManageOrderIcon name="trash" size={16} />
                         </button>
                       </div>
@@ -1206,17 +1397,33 @@ const ManageOrder = () => {
             </tbody>
           </table>
 
-          {rows.length === 0 && (
+          {loading ? (
             <div className="ManageOrder-empty">
               <div className="ManageOrder-emptyIcon">
-                <ManageOrderIcon name="search" size={28} />
+                <ManageOrderIcon name="clock" size={28} />
               </div>
-              <h3>No orders found</h3>
-              <p>Try a different search or clear your filters.</p>
-              <button type="button" className="ManageOrder-btn is-outline" onClick={resetFilters}>
-                Clear filters
-              </button>
+              <h3>Loading orders...</h3>
+              <p>Fetching customer orders from database.</p>
             </div>
+          ) : (
+            rows.length === 0 && (
+              <div className="ManageOrder-empty">
+                <div className="ManageOrder-emptyIcon">
+                  <ManageOrderIcon name="search" size={28} />
+                </div>
+                <h3>No orders found</h3>
+                <p>
+                  {orders.length === 0
+                    ? 'Customer orders placed on the store will appear here.'
+                    : 'Try a different search or clear your filters.'}
+                </p>
+                {hasFilter && (
+                  <button type="button" className="ManageOrder-btn is-outline" onClick={resetFilters}>
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            )
           )}
         </div>
 
@@ -1230,7 +1437,10 @@ const ManageOrder = () => {
             <ManageOrderDropdown
               className="is-mini"
               value={pageSize}
-              onChange={setPageSize}
+              onChange={(val) => {
+                setPageSize(val)
+                setPage(1)
+              }}
               options={PAGE_SIZE_OPTIONS}
               ariaLabel="Rows per page"
               align="right"
@@ -1267,8 +1477,12 @@ const ManageOrder = () => {
       {modal && modal.type === 'view' && (
         <ManageOrderView order={modal.order} onClose={closeModal} onEdit={(o) => setModal({ type: 'edit', order: o })} />
       )}
-      {modal && modal.type === 'edit' && <ManageOrderEdit order={modal.order} onSave={saveOrder} onClose={closeModal} />}
-      {modal && modal.type === 'delete' && <ManageOrderConfirm items={modal.items} onCancel={closeModal} onConfirm={confirmDelete} />}
+      {modal && modal.type === 'edit' && (
+        <ManageOrderEdit order={modal.order} onSave={saveOrder} onClose={closeModal} saving={saving} />
+      )}
+      {modal && modal.type === 'delete' && (
+        <ManageOrderConfirm items={modal.items} onCancel={closeModal} onConfirm={confirmDelete} deleting={saving} />
+      )}
 
       {/* Toasts */}
       <div className="ManageOrder-toasts" aria-live="polite">

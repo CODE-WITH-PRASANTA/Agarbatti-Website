@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import {
@@ -6,6 +6,7 @@ import {
   FiPackage,
   FiPlusSquare,
   FiLayers,
+  FiTag,
   FiShoppingBag,
   FiUsers,
   FiMail,
@@ -13,6 +14,10 @@ import {
   FiSettings,
   FiChevronDown,
   FiX,
+  FiBookOpen,
+  FiEdit3,
+  FiFileText,
+  FiMessageSquare,
 } from "react-icons/fi";
 
 import logo from "../../assets/Devguru.png";
@@ -39,7 +44,34 @@ const menuItems = [
         path: "/products",
         icon: <FiLayers size={16} />,
       },
+      {
+        text: "Category",
+        path: "/products/category",
+        icon: <FiTag size={16} />,
+      },
     ],
+  },
+  {
+    type: "dropdown",
+    text: "Blog Management",
+    icon: <FiBookOpen size={20} />,
+    children: [
+      {
+        text: "Add Blog",
+        path: "/blogs/add",
+        icon: <FiEdit3 size={16} />,
+      },
+      {
+        text: "Manage Blog",
+        path: "/blogs",
+        icon: <FiFileText size={16} />,
+      },
+    ],
+  },
+  {
+    text: "Testimonial",
+    path: "/testimonials",
+    icon: <FiMessageSquare size={20} />,
   },
   {
     text: "Order Management",
@@ -73,21 +105,26 @@ const isPathActive = (pathname, path) =>
 
 const Sidebar = ({ isCollapsed, isMobileOpen, onClose }) => {
   const location = useLocation();
-  const [openDropdown, setOpenDropdown] = useState("");
-
-  const showText = !isCollapsed || isMobileOpen;
-
-  // Auto-open the dropdown that contains the active route
-  useEffect(() => {
-    const activeDropdown = menuItems.find(
+  const matchedDropdown = useMemo(() => {
+    const active = menuItems.find(
       (item) =>
         item.type === "dropdown" &&
-        item.children?.some((child) =>
-          isPathActive(location.pathname, child.path)
-        )
+        item.children?.some((child) => isPathActive(location.pathname, child.path))
     );
-    setOpenDropdown(activeDropdown?.text || "");
+    return active?.text || "";
   }, [location.pathname]);
+
+  const [manualDropdown, setManualDropdown] = useState({
+    path: null,
+    name: "",
+  });
+
+  const openDropdown =
+    manualDropdown.path === location.pathname
+      ? manualDropdown.name
+      : matchedDropdown;
+
+  const showText = !isCollapsed || isMobileOpen;
 
   const handleNavClick = () => {
     if (isMobileOpen && onClose) onClose();
@@ -95,7 +132,13 @@ const Sidebar = ({ isCollapsed, isMobileOpen, onClose }) => {
 
   const handleDropdownToggle = (text) => {
     if (isCollapsed && !isMobileOpen) return;
-    setOpenDropdown((prev) => (prev === text ? "" : text));
+    setManualDropdown((prev) => {
+      const current = prev.path === location.pathname ? prev.name : matchedDropdown;
+      return {
+        path: location.pathname,
+        name: current === text ? "" : text,
+      };
+    });
   };
 
   const isChildActive = (children) =>
