@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&display=swap');
-
 .navbar {
   --navbar-purple-deep: #34084a;
   --navbar-purple: #571575;
@@ -82,7 +80,7 @@
   display: inline-flex;
   align-items: center;
   height: 40px;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 13.5px;
   font-weight: 500;
   letter-spacing: 0.16em;
@@ -177,7 +175,7 @@
   gap: 8px;
   height: 44px;
   padding: 0 20px;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -197,6 +195,26 @@
 .navbar__btn-icon {
   font-size: 17px;
   flex-shrink: 0;
+}
+
+.navbar__btn--wishlist {
+  color: var(--navbar-purple);
+  background: transparent;
+  border: 1.5px solid var(--navbar-purple);
+}
+
+.navbar__btn--wishlist:hover {
+  color: var(--navbar-gold-light);
+  background: var(--navbar-purple);
+  box-shadow: 0 8px 20px rgba(87, 21, 117, 0.3);
+  transform: translateY(-2px);
+}
+
+.navbar__btn--icon {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
 }
 
 .navbar__btn--account {
@@ -231,12 +249,24 @@
   min-width: 22px;
   height: 22px;
   padding: 0 6px;
-  font-family: 'Cinzel', serif;
-  font-size: 11px;
-  font-weight: 600;
+  font-family: 'Nunito Sans', 'Segoe UI', Arial, sans-serif;
+  font-size: 11.5px;
+  font-weight: 800;
   color: var(--navbar-purple-deep);
   background: linear-gradient(120deg, var(--navbar-gold), var(--navbar-gold-light));
   border-radius: 50%;
+}
+
+.navbar__badge--corner {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 1;
+  border: 1.5px solid #fff;
 }
 
 /* ---------- Hamburger (hidden on desktop) ---------- */
@@ -492,10 +522,10 @@
   }
 
   .navbar__toggle,
-  .navbar__actions .navbar__btn--cart {
+  .navbar__actions .navbar__btn--icon {
     width: 40px;
     height: 40px;
-    font-size: 21px;
+    font-size: 20px;
   }
 
   .navbar__logo {

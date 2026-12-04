@@ -1,0 +1,212 @@
+.WishlistMain {
+  padding: 56px 20px 80px;
+  background: linear-gradient(180deg, #fffdf9 0%, #faf3e6 100%);
+  min-height: 55vh;
+}
+
+.WishlistMain__container {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.WishlistMain__toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1200;
+  padding: 12px 20px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f8e5be;
+  background: linear-gradient(120deg, #3c0c48, #571575);
+  border: 1px solid rgba(224, 169, 40, 0.5);
+  border-radius: 999px;
+  box-shadow: 0 12px 28px rgba(60, 12, 72, 0.28);
+}
+
+.WishlistMain__empty {
+  max-width: 520px;
+  margin: 30px auto;
+  padding: 46px 28px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #eadfce;
+  border-radius: 22px;
+  box-shadow: 0 16px 36px rgba(60, 12, 72, 0.08);
+}
+
+.WishlistMain__emptyIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  margin-bottom: 16px;
+  font-size: 28px;
+  color: #571575;
+  background: linear-gradient(145deg, #f5ebfc, #ead5fa);
+  border-radius: 50%;
+}
+
+.WishlistMain__empty h2 {
+  margin: 0 0 10px;
+  color: #3c0c48;
+  font-size: 26px;
+}
+
+.WishlistMain__empty p {
+  margin: 0 0 24px;
+  color: #6b6170;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.WishlistMain__exploreBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 26px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f8e5be;
+  background: linear-gradient(120deg, #3c0c48, #571575);
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.WishlistMain__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 24px;
+}
+
+.WishlistMain__card {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid #eee4d4;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(60, 12, 72, 0.06);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.WishlistMain__card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 34px rgba(60, 12, 72, 0.12);
+}
+
+.WishlistMain__imageWrap {
+  position: relative;
+  display: block;
+  height: 230px;
+  background: #f5efe4;
+  overflow: hidden;
+}
+
+.WishlistMain__imageWrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.WishlistMain__badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(135deg, #5a1873, #3c0c48);
+  border-radius: 999px;
+}
+
+.WishlistMain__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 18px;
+}
+
+.WishlistMain__category {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #b8821c;
+}
+
+.WishlistMain__title {
+  margin: 6px 0 4px;
+  font-size: 18px;
+  color: #3c0c48;
+}
+
+.WishlistMain__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.WishlistMain__subtitle {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  color: #7c7280;
+}
+
+.WishlistMain__priceRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: auto;
+  margin-bottom: 14px;
+}
+
+.WishlistMain__priceRow strong {
+  font-size: 19px;
+  color: #3c0c48;
+}
+
+.WishlistMain__priceRow del {
+  font-size: 13px;
+  color: #9e95a3;
+}
+
+.WishlistMain__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.WishlistMain__cartBtn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f8e5be;
+  background: linear-gradient(120deg, #3c0c48, #571575);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.WishlistMain__removeBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  font-size: 16px;
+  color: #b42334;
+  background: #fff4f5;
+  border: 1px solid #f5cfd4;
+  border-radius: 12px;
+  cursor: pointer;
+}

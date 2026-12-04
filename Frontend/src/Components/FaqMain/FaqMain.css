@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&display=swap');
-
 .faqmain {
   --faqmain-purple-deep: #2b0640;
   --faqmain-purple: #44105f;
@@ -38,7 +36,7 @@
   display: inline-flex;
   align-items: center;
   gap: 14px;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 12.5px;
   font-weight: 500;
   letter-spacing: 0.32em;
@@ -58,7 +56,7 @@
 
 .faqmain__title {
   margin: 10px 0 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-style: italic;
   font-weight: 700;
   font-size: clamp(32px, 4.6vw, 54px);
@@ -73,7 +71,7 @@
 .faqmain__lead {
   margin: 12px 0 0;
   max-width: 600px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: clamp(16px, 1.5vw, 19px);
   line-height: 1.55;
   color: var(--faqmain-purple);
@@ -132,7 +130,7 @@
 }
 
 .faqmain__topics-eyebrow {
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 10.5px;
   font-weight: 500;
   letter-spacing: 0.3em;
@@ -142,7 +140,7 @@
 
 .faqmain__topics-title {
   margin: 4px 0 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 25px;
   font-weight: 600;
   color: var(--faqmain-cream);
@@ -163,7 +161,7 @@
   gap: 12px;
   width: 100%;
   padding: 11px 12px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 17px;
   font-weight: 600;
   text-align: left;
@@ -263,14 +261,14 @@
 
 .faqmain__help-title {
   margin: 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 20px;
   font-weight: 700;
 }
 
 .faqmain__help-desc {
   margin: 4px 0 12px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 15px;
   line-height: 1.35;
   color: rgba(255, 250, 240, 0.85);
@@ -281,7 +279,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -333,7 +331,7 @@
 }
 
 .faqmain__panel-eyebrow {
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.22em;
@@ -343,7 +341,7 @@
 
 .faqmain__panel-title {
   margin: 2px 0 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: clamp(26px, 2.8vw, 34px);
   font-weight: 700;
   line-height: 1.1;
@@ -352,7 +350,7 @@
 
 .faqmain__panel-count {
   margin-top: 2px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 15px;
   color: var(--faqmain-muted);
 }
@@ -378,7 +376,7 @@
   width: 100%;
   height: 48px;
   padding: 0 42px 0 44px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 17px;
   font-weight: 500;
   color: var(--faqmain-purple);
@@ -466,7 +464,7 @@
   min-width: 30px;
   padding: 3px 7px;
   text-align: center;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -477,7 +475,7 @@
 
 .faqmain__q-text {
   flex: 1;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: clamp(17px, 1.5vw, 20px);
   font-weight: 700;
   line-height: 1.3;
@@ -522,7 +520,7 @@
 .faqmain__answer-text {
   margin: 0;
   padding: 0 18px 18px 60px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 18px;
   line-height: 1.6;
   color: #4a3a52;
@@ -544,21 +542,21 @@
 
 .faqmain__empty-title {
   margin: 10px 0 4px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 24px;
   color: var(--faqmain-purple);
 }
 
 .faqmain__empty-text {
   margin: 0 0 16px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 17px;
   color: var(--faqmain-muted);
 }
 
 .faqmain__empty-btn {
   padding: 11px 24px;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -658,7 +656,7 @@
 }
 
 .faqmain__cta-eyebrow {
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.3em;
@@ -669,7 +667,7 @@
 
 .faqmain__cta-title {
   margin: 8px 0 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-style: italic;
   font-weight: 600;
   font-size: clamp(28px, 3.6vw, 44px);
@@ -684,7 +682,7 @@
 .faqmain__cta-desc {
   margin: 12px 0 0;
   max-width: 520px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: clamp(16px, 1.5vw, 19px);
   line-height: 1.5;
   color: rgba(255, 250, 240, 0.85);
@@ -696,7 +694,7 @@
   align-items: center;
   gap: 12px;
   padding: 17px 38px;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.2em;

@@ -474,16 +474,8 @@
   padding: 8px;
 }
 
-.Coupon-datePresets {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .Coupon-dateCustom {
-  margin-top: 8px;
-  padding: 12px 8px 4px;
-  border-top: 1px solid var(--cp-line);
+  padding: 6px 8px 4px;
 }
 
 .Coupon-dateTitle {

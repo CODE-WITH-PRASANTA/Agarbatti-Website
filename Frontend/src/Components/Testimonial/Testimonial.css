@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&display=swap');
-
 .testimonial {
   --t-purple: #4a1260;
   --t-purple-deep: #2f0a40;
@@ -88,7 +86,7 @@
 }
 
 .testimonial__eyebrow-text {
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: clamp(12px, 1.4vw, 17px);
   font-weight: 600;
   letter-spacing: 0.3em;
@@ -199,7 +197,7 @@
 .testimonial__promo-eyebrow {
   position: relative;
   margin: 0 0 14px;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: clamp(12px, 1.2vw, 15px);
   font-weight: 600;
   letter-spacing: 0.28em;
@@ -250,7 +248,7 @@
   justify-content: center;
   gap: 12px;
   margin: 0;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: clamp(11px, 1.1vw, 14px);
   font-weight: 600;
   letter-spacing: 0.28em;
@@ -300,7 +298,7 @@
 
 .testimonial__label {
   margin-bottom: 6px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 17px;
   font-weight: 700;
   color: var(--t-purple);
@@ -349,7 +347,7 @@
   min-width: 0;
   width: 100%;
   padding: 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 17px;
   font-weight: 600;
   color: var(--t-purple-deep);
@@ -378,7 +376,7 @@
 
 .testimonial__error {
   margin-top: 4px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 14px;
   font-weight: 700;
   color: #c0392b;
@@ -433,7 +431,7 @@
   gap: 12px;
   min-width: min(100%, 350px);
   padding: 14px 34px;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -606,14 +604,14 @@
 }
 
 .testimonial__badge-top strong {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 32px;
   font-weight: 700;
   color: var(--t-purple);
 }
 
 .testimonial__badge-text {
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 12px;
   font-weight: 600;
   color: var(--t-purple);
@@ -655,7 +653,7 @@
   top: -11px;
   left: 22px;
   padding: 3px 14px;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -672,7 +670,7 @@
   justify-content: center;
   width: clamp(64px, 6vw, 82px);
   height: clamp(64px, 6vw, 82px);
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: clamp(20px, 2vw, 26px);
   font-weight: 700;
   color: #fff;
@@ -742,7 +740,7 @@
 }
 
 .testimonial__name {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 18px;
   font-weight: 700;
   color: var(--t-purple-deep);
@@ -769,7 +767,7 @@
 
 .testimonial__more-btn {
   padding: 12px 32px;
-  font-family: 'Cinzel', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -959,4 +957,36 @@
   .testimonial__success {
     animation: none;
   }
+}
+
+.testimonial__submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.testimonial__submit-error {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fde8ec;
+  border: 1px solid #f0b0be;
+  color: #b4233f;
+  font-family: 'Nunito Sans', sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.testimonial__empty-state {
+  padding: 34px 20px;
+  text-align: center;
+  border-radius: 20px;
+  background: rgba(255, 250, 244, 0.88);
+  border: 1px dashed rgba(200, 146, 31, 0.5);
+  color: var(--t-purple);
+  font-size: 18px;
+  font-weight: 600;
 }

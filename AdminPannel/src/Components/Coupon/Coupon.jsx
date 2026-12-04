@@ -1,5 +1,41 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import './Coupon.css'
+
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+const COUPONS_URL = `${API_URL}/coupons`
+
+const parseJsonResponse = async (res, fallbackMessage) => {
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.message || fallbackMessage)
+  }
+  return data
+}
+
+const fetchCouponsFromApi = async (filters = {}) => {
+  const params = new URLSearchParams()
+  if (filters.search && filters.search.trim()) {
+    params.set('search', filters.search.trim())
+  }
+  if (filters.status && filters.status !== 'All Status') {
+    params.set('status', filters.status)
+  }
+  if (filters.type && filters.type !== 'All Discount Type') {
+    params.set('type', filters.type)
+  }
+  if (filters.date?.from || filters.date?.to) {
+    params.set('datePreset', 'custom')
+    if (filters.date.from) params.set('from', filters.date.from)
+    if (filters.date.to) params.set('to', filters.date.to)
+  }
+  const qs = params.toString()
+  const res = await fetch(`${COUPONS_URL}${qs ? `?${qs}` : ''}`)
+  const result = await parseJsonResponse(res, 'Failed to fetch coupons')
+  return {
+    coupons: Array.isArray(result.data) ? result.data : [],
+    stats: result.stats || { total: 0, active: 0, expired: 0, used: 0 },
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /*  Icons                                                              */
@@ -156,10 +192,6 @@ const CouponLotus = () => (
 /* ------------------------------------------------------------------ */
 /*  Constants + data                                                   */
 /* ------------------------------------------------------------------ */
-const DAY = 86400000
-const TOTAL = 48
-const EXPIRED_COUNT = 10
-const TOTAL_USED = 25860
 const ALL_STATUS = 'All Status'
 const ALL_TYPE = 'All Discount Type'
 
@@ -175,46 +207,8 @@ const PAGE_SIZE_OPTIONS = [
   { value: 10, label: '10 / page' },
   { value: 20, label: '20 / page' },
 ]
-const DATE_PRESETS = [
-  { value: 'all', label: 'Any date' },
-  { value: 'today', label: 'Valid today' },
-  { value: 'exp7', label: 'Expiring in 7 days' },
-  { value: 'exp30', label: 'Expiring in 30 days' },
-]
-const DEFAULT_DATE = { preset: 'all', from: '', to: '' }
+const DEFAULT_DATE = { from: '', to: '' }
 const DEFAULT_FILTERS = { search: '', status: ALL_STATUS, type: ALL_TYPE, date: DEFAULT_DATE }
-
-const STATS_TREND = { total: 12, active: 8, expired: 2, used: 18 }
-
-const PREFIXES = ['SAVE', 'GLOW', 'AROMA', 'PUJA', 'HOLI', 'MEGA', 'BULK', 'SPRING', 'NEW', 'SUPER', 'LOYAL', 'GIFT', 'RAKHI', 'EID']
-const CATEGORIES = ['All Products', 'Premium Range', 'Sandalwood Collection', 'Gift Packs', 'Festive Combos', 'Rose Fragrance', 'Dhoop Sticks']
-const DESCRIPTIONS = [
-  'Special offer for our customers',
-  'Limited time festive offer',
-  'Valid on prepaid orders only',
-  'Exclusive offer for loyal customers',
-  'Applicable on selected products',
-  'Grab it before it ends',
-]
-const PERCENT_VALUES = [5, 10, 15, 20, 25, 30]
-const FLAT_VALUES = [50, 75, 100, 150, 200, 250]
-const LIMITS = [300, 500, 800, 1000, 1500, 2000, 3000]
-
-const seededRandom = (seed) => {
-  let s = seed
-  return () => {
-    s = (s * 9301 + 49297) % 233280
-    return s / 233280
-  }
-}
-
-const shuffle = (arr, rand) => {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1))
-    ;[arr[i], arr[j]] = [arr[j], arr[i]]
-  }
-  return arr
-}
 
 const startOfDay = (ts) => new Date(ts).setHours(0, 0, 0, 0)
 const addDays = (ts, n) => {
@@ -222,93 +216,22 @@ const addDays = (ts, n) => {
   d.setDate(d.getDate() + n)
   return d.getTime()
 }
-const endOfDay = (ts) => addDays(startOfDay(ts), 1) - 1
 
-/* 48 coupons: 38 live · 10 expired · 25,860 total uses */
-const buildCoupons = (now) => {
-  const today = startOfDay(now)
-  const rand = seededRandom(41)
-  const day = (n) => addDays(today, n)
-
-  const fixed = [
-    { code: 'DG10OFF', title: '10% Off on All Products', description: 'Special offer for our customers', type: 'percent', value: 10, minOrder: 500, from: -1, to: 29, limit: 1000, used: 587 },
-    { code: 'FESTIVE20', title: 'Festive Special Offer', description: 'Get 20% off this festive season', type: 'percent', value: 20, minOrder: 1000, from: -17, to: 29, limit: 500, used: 220 },
-    { code: 'WELCOME5', title: 'Welcome Offer', description: 'Flat ₹50 off on first order', type: 'flat', value: 50, minOrder: 300, from: -31, to: 29, limit: 2000, used: 1720 },
-    { code: 'DIWALI15', title: 'Diwali Dhamaka', description: '15% Off on Premium Range', type: 'percent', value: 15, minOrder: 800, from: -62, to: -32, limit: 800, used: 800 },
-    { code: 'FLAT100', title: 'Flat ₹100 Off', description: 'On orders above ₹2000', type: 'flat', value: 100, minOrder: 2000, from: -1, to: 13, limit: 300, used: 120 },
-  ].map((c, i) => ({
-    id: TOTAL - i,
-    code: c.code,
-    title: c.title,
-    description: c.description,
-    type: c.type,
-    value: c.value,
-    minOrder: c.minOrder,
-    limit: c.limit,
-    used: c.used,
-    validFrom: day(c.from),
-    validTo: day(c.to),
-  }))
-
-  const usedCodes = new Set(fixed.map((c) => c.code))
-  const restCount = TOTAL - fixed.length
-  const expiredFlags = shuffle([...Array(EXPIRED_COUNT - 1).fill(true), ...Array(restCount - (EXPIRED_COUNT - 1)).fill(false)], rand)
-
-  const rest = []
-  for (let i = 0; i < restCount; i++) {
-    const type = rand() < 0.55 ? 'percent' : 'flat'
-    const value = type === 'percent' ? PERCENT_VALUES[Math.floor(rand() * PERCENT_VALUES.length)] : FLAT_VALUES[Math.floor(rand() * FLAT_VALUES.length)]
-    const prefix = PREFIXES[Math.floor(rand() * PREFIXES.length)]
-    let code = `${prefix}${value}`
-    let n = 1
-    while (usedCodes.has(code)) code = `${prefix}${value}${String.fromCharCode(64 + n++)}`
-    usedCodes.add(code)
-
-    const category = CATEGORIES[Math.floor(rand() * CATEGORIES.length)]
-    const limit = LIMITS[Math.floor(rand() * LIMITS.length)]
-    const expired = expiredFlags[i]
-    let to
-    let from
-    let used
-    if (expired) {
-      to = -(5 + Math.floor(rand() * 80))
-      from = to - (14 + Math.floor(rand() * 45))
-      used = Math.round(limit * (0.55 + rand() * 0.45))
-    } else {
-      to = 5 + Math.floor(rand() * 90)
-      from = -(1 + Math.floor(rand() * 40))
-      used = Math.floor(limit * (0.05 + rand() * 0.9))
-    }
-    rest.push({
-      id: restCount - i,
-      code,
-      title: type === 'percent' ? `${value}% Off on ${category}` : `Flat ₹${value} Off`,
-      description: DESCRIPTIONS[Math.floor(rand() * DESCRIPTIONS.length)],
-      type,
-      value,
-      minOrder: (1 + Math.floor(rand() * 20)) * 100,
-      limit,
-      used: Math.min(used, expired ? limit : limit - 1),
-      validFrom: day(from),
-      validTo: day(to),
-      _expired: expired,
-    })
-  }
-
-  // nudge usage so the dashboard total matches the design
-  let diff = TOTAL_USED - [...fixed, ...rest].reduce((s, c) => s + c.used, 0)
-  for (let pass = 0; pass < 6 && diff !== 0; pass++) {
-    rest.forEach((c) => {
-      if (diff === 0) return
-      const cap = c._expired ? c.limit : c.limit - 1
-      const step = Math.max(-c.used, Math.min(cap - c.used, diff))
-      c.used += step
-      diff -= step
-    })
-  }
-
-  return [...fixed, ...rest.map(({ _expired, ...c }) => c)]
-}
+const mapApiCoupon = (c) => ({
+  id: c._id,
+  _id: c._id,
+  code: c.code || '',
+  title: c.title || '',
+  description: c.description || '',
+  type: c.type === 'flat' ? 'flat' : 'percent',
+  value: Number(c.value) || 0,
+  minOrder: Number(c.minOrder) || 0,
+  limit: Number(c.limit) || 1,
+  used: Number(c.used) || 0,
+  validFrom: startOfDay(new Date(c.validFrom).getTime()),
+  validTo: startOfDay(new Date(c.validTo).getTime()),
+  createdAt: c.createdAt ? new Date(c.createdAt).getTime() : 0,
+})
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -337,25 +260,6 @@ const couponStatus = (c, today) => {
   if (c.validTo < today || c.used >= c.limit) return 'Expired'
   if (c.used / c.limit >= 0.8) return 'Limited'
   return 'Active'
-}
-
-const matchesDate = (c, date, today) => {
-  switch (date.preset) {
-    case 'today':
-      return c.validFrom <= endOfDay(today) && endOfDay(c.validTo) >= today
-    case 'exp7':
-      return c.validTo >= today && c.validTo <= addDays(today, 7)
-    case 'exp30':
-      return c.validTo >= today && c.validTo <= addDays(today, 30)
-    case 'custom': {
-      let lo = date.from ? fromIso(date.from) : -Infinity
-      let hi = date.to ? endOfDay(fromIso(date.to)) : Infinity
-      if (date.from && date.to && lo > hi) [lo, hi] = [fromIso(date.to), endOfDay(fromIso(date.from))]
-      return c.validFrom <= hi && endOfDay(c.validTo) >= lo
-    }
-    default:
-      return true
-  }
 }
 
 const pageList = (current, total) => {
@@ -446,21 +350,16 @@ const CouponDropdown = ({ value, options, onChange, className = '', ariaLabel, a
 /* ------------------------------------------------------------------ */
 /*  Date range filter                                                  */
 /* ------------------------------------------------------------------ */
-const CouponDateRange = ({ value, onChange }) => {
+const CouponDateRange = ({ value, onChange, onApply }) => {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   const close = useCallback(() => setOpen(false), [])
   useOutsideClick(ref, close, open)
 
-  let label = 'Select Date Range'
-  let isSet = false
-  if (value.preset === 'custom' && (value.from || value.to)) {
-    label = `${value.from ? shortDate(fromIso(value.from)) : 'Start'} – ${value.to ? shortDate(fromIso(value.to)) : 'End'}`
-    isSet = true
-  } else if (value.preset !== 'all' && value.preset !== 'custom') {
-    label = DATE_PRESETS.find((p) => p.value === value.preset).label
-    isSet = true
-  }
+  const isSet = Boolean(value.from || value.to)
+  const label = isSet
+    ? `${value.from ? shortDate(fromIso(value.from)) : 'Start'} – ${value.to ? shortDate(fromIso(value.to)) : 'End'}`
+    : 'Select Date Range'
 
   return (
     <div className="Coupon-dropdown is-date" ref={ref} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
@@ -479,40 +378,46 @@ const CouponDateRange = ({ value, onChange }) => {
 
       {open && (
         <div className="Coupon-datePanel" role="dialog" aria-label="Validity range">
-          <ul className="Coupon-datePresets">
-            {DATE_PRESETS.map((p) => (
-              <li key={p.value}>
-                <button
-                  type="button"
-                  className={`Coupon-dropdownOption ${value.preset === p.value ? 'is-selected' : ''}`}
-                  onClick={() => {
-                    onChange({ preset: p.value, from: '', to: '' })
-                    setOpen(false)
-                  }}
-                >
-                  <span>{p.label}</span>
-                  {value.preset === p.value && <CouponIcon name="check" size={15} />}
-                </button>
-              </li>
-            ))}
-          </ul>
           <div className="Coupon-dateCustom">
             <p className="Coupon-dateTitle">Valid between</p>
             <div className="Coupon-dateInputs">
               <label className="Coupon-dateField">
                 <span>From</span>
-                <input type="date" value={value.from} onChange={(e) => onChange({ preset: 'custom', from: e.target.value, to: value.to })} />
+                <input
+                  type="date"
+                  value={value.from}
+                  onChange={(e) => onChange({ from: e.target.value, to: value.to })}
+                />
               </label>
               <label className="Coupon-dateField">
                 <span>To</span>
-                <input type="date" value={value.to} onChange={(e) => onChange({ preset: 'custom', from: value.from, to: e.target.value })} />
+                <input
+                  type="date"
+                  value={value.to}
+                  onChange={(e) => onChange({ from: value.from, to: e.target.value })}
+                />
               </label>
             </div>
             <div className="Coupon-dateActions">
-              <button type="button" className="Coupon-btn is-ghost is-sm" onClick={() => onChange(DEFAULT_DATE)}>
+              <button
+                type="button"
+                className="Coupon-btn is-ghost is-sm"
+                onClick={() => {
+                  onChange(DEFAULT_DATE)
+                  if (onApply) onApply(DEFAULT_DATE)
+                  setOpen(false)
+                }}
+              >
                 Clear
               </button>
-              <button type="button" className="Coupon-btn is-purple is-sm" onClick={() => setOpen(false)}>
+              <button
+                type="button"
+                className="Coupon-btn is-purple is-sm"
+                onClick={() => {
+                  if (onApply) onApply(value)
+                  setOpen(false)
+                }}
+              >
                 Done
               </button>
             </div>
@@ -655,13 +560,16 @@ const CouponForm = ({ coupon, today, takenCodes, onSave, onClose }) => {
         }
   )
   const [errors, setErrors] = useState({})
+  const [submitting, setSubmitting] = useState(false)
+  const [serverError, setServerError] = useState('')
 
   const set = (key, val) => {
     setForm((f) => ({ ...f, [key]: val }))
     setErrors((e) => ({ ...e, [key]: undefined }))
+    if (serverError) setServerError('')
   }
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     const er = {}
     const code = form.code.trim().toUpperCase()
@@ -685,20 +593,28 @@ const CouponForm = ({ coupon, today, takenCodes, onSave, onClose }) => {
     setErrors(er)
     if (Object.keys(er).length) return
 
-    onSave(
-      {
-        code,
-        title: form.title.trim(),
-        description: form.description.trim(),
-        type: form.type,
-        value,
-        minOrder,
-        limit,
-        validFrom: fromIso(form.from),
-        validTo: fromIso(form.to),
-      },
-      coupon ? coupon.id : null
-    )
+    try {
+      setSubmitting(true)
+      setServerError('')
+      await onSave(
+        {
+          code,
+          title: form.title.trim(),
+          description: form.description.trim(),
+          type: form.type,
+          value,
+          minOrder,
+          limit,
+          validFrom: fromIso(form.from),
+          validTo: fromIso(form.to),
+        },
+        coupon ? coupon.id : null
+      )
+    } catch (err) {
+      setServerError(err?.message || 'Could not save coupon')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -709,16 +625,21 @@ const CouponForm = ({ coupon, today, takenCodes, onSave, onClose }) => {
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="Coupon-btn is-outline" onClick={onClose}>
+          <button type="button" className="Coupon-btn is-outline" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
-          <button type="submit" form="Coupon-form" className="Coupon-btn is-gold">
-            {editing ? 'Save changes' : 'Create coupon'}
+          <button type="submit" form="Coupon-form" className="Coupon-btn is-gold" disabled={submitting}>
+            {submitting ? 'Saving...' : editing ? 'Save changes' : 'Create coupon'}
           </button>
         </>
       }
     >
       <form id="Coupon-form" className="Coupon-form" onSubmit={submit} noValidate>
+        {serverError && (
+          <div className="Coupon-field is-full">
+            <p className="Coupon-error">{serverError}</p>
+          </div>
+        )}
         <div className="Coupon-field">
           <label className="Coupon-label" htmlFor="Coupon-code">Coupon code</label>
           <input
@@ -890,9 +811,11 @@ const CouponConfirm = ({ items, onCancel, onConfirm }) => {
 /*  Main component                                                     */
 /* ------------------------------------------------------------------ */
 const Coupon = () => {
-  const nowRef = useRef(Date.now())
-  const today = useMemo(() => startOfDay(nowRef.current), [])
-  const [coupons, setCoupons] = useState(() => buildCoupons(nowRef.current))
+  const [today] = useState(() => startOfDay(Date.now()))
+  const [coupons, setCoupons] = useState([])
+  const [stats, setStats] = useState({ total: 0, active: 0, expired: 0, used: 0 })
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [draft, setDraft] = useState(DEFAULT_FILTERS)
   const [applied, setApplied] = useState(DEFAULT_FILTERS)
   const [page, setPage] = useState(1)
@@ -908,43 +831,54 @@ const Coupon = () => {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3000)
   }, [])
 
+  const loadCoupons = useCallback(async (activeFilters) => {
+    try {
+      setLoading(true)
+      setLoadError('')
+      const result = await fetchCouponsFromApi(activeFilters)
+      setCoupons(result.coupons.map(mapApiCoupon))
+      setStats(result.stats)
+    } catch (err) {
+      setLoadError(err?.message || 'Failed to load coupons')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    fetchCouponsFromApi(applied)
+      .then((result) => {
+        if (!active) return
+        setCoupons(result.coupons.map(mapApiCoupon))
+        setStats(result.stats)
+        setLoadError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setLoadError(err?.message || 'Failed to load coupons')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [applied])
+
   /* every coupon with its live status (newest first) */
   const all = useMemo(
-    () => coupons.map((c) => ({ ...c, status: couponStatus(c, today) })).sort((a, b) => b.id - a.id),
+    () =>
+      coupons
+        .map((c) => ({ ...c, status: couponStatus(c, today) }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)),
     [coupons, today]
   )
 
-  const stats = useMemo(
-    () => ({
-      total: all.length,
-      active: all.filter((c) => c.status !== 'Expired').length,
-      expired: all.filter((c) => c.status === 'Expired').length,
-      used: all.reduce((s, c) => s + c.used, 0),
-    }),
-    [all]
-  )
-
-  /* table filters (applied with the Filter button / Enter) */
-  const filtered = useMemo(() => {
-    const q = applied.search.trim().toLowerCase()
-    return all.filter((c) => {
-      if (applied.status !== ALL_STATUS && c.status !== applied.status) return false
-      if (applied.type !== ALL_TYPE && c.type !== applied.type) return false
-      if (!matchesDate(c, applied.date, today)) return false
-      if (q && !`${c.code} ${c.title} ${c.description}`.toLowerCase().includes(q)) return false
-      return true
-    })
-  }, [all, applied, today])
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const totalPages = Math.max(1, Math.ceil(all.length / pageSize))
   const currentPage = Math.min(page, totalPages)
   const startIdx = (currentPage - 1) * pageSize
-  const rows = filtered.slice(startIdx, startIdx + pageSize)
-
-  useEffect(() => {
-    setPage(1)
-    setSelected(new Set())
-  }, [applied, pageSize])
+  const rows = all.slice(startIdx, startIdx + pageSize)
 
   /* selection */
   const allOnPage = rows.length > 0 && rows.every((r) => selected.has(r.id))
@@ -970,26 +904,44 @@ const Coupon = () => {
     })
 
   /* filters */
-  const applyFilters = () => setApplied(draft)
+  const applyFilters = (next = draft) => {
+    setApplied(next)
+    setPage(1)
+    setSelected(new Set())
+  }
   const resetFilters = () => {
     setDraft(DEFAULT_FILTERS)
     setApplied(DEFAULT_FILTERS)
+    setPage(1)
+    setSelected(new Set())
     toast('Filters cleared', 'info')
   }
 
   /* actions */
   const closeModal = useCallback(() => setModal(null), [])
 
-  const saveCoupon = (data, id) => {
+  const saveCoupon = async (data, id) => {
     if (id) {
-      setCoupons((list) => list.map((c) => (c.id === id ? { ...c, ...data } : c)))
-      toast(`${data.code} updated`)
+      const res = await fetch(`${COUPONS_URL}/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      const result = await parseJsonResponse(res, 'Failed to update coupon')
+      toast(`${result.data.code} updated`)
+      await loadCoupons(applied)
     } else {
-      const nextId = coupons.reduce((m, c) => Math.max(m, c.id), 0) + 1
-      setCoupons((list) => [{ ...data, id: nextId, used: 0 }, ...list])
+      const res = await fetch(COUPONS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      const result = await parseJsonResponse(res, 'Failed to create coupon')
       setDraft(DEFAULT_FILTERS)
       setApplied(DEFAULT_FILTERS)
-      toast(`${data.code} created`)
+      setPage(1)
+      toast(`${result.data.code} saved to database`)
+      await loadCoupons(DEFAULT_FILTERS)
     }
     setModal(null)
   }
@@ -1003,25 +955,50 @@ const Coupon = () => {
     }
   }
 
-  const expireSelected = () => {
-    const yesterday = addDays(today, -1)
-    setCoupons((list) =>
-      list.map((c) => (selected.has(c.id) ? { ...c, validTo: yesterday, validFrom: Math.min(c.validFrom, yesterday) } : c))
-    )
-    toast(`${formatNumber(selected.size)} coupon${selected.size > 1 ? 's' : ''} expired`)
-    setSelected(new Set())
+  const expireSelected = async () => {
+    const ids = Array.from(selected)
+    try {
+      const res = await fetch(`${COUPONS_URL}/bulk/expire`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      })
+      await parseJsonResponse(res, 'Failed to expire coupons')
+      toast(`${formatNumber(ids.length)} coupon${ids.length > 1 ? 's' : ''} expired`)
+      setSelected(new Set())
+      await loadCoupons(applied)
+    } catch (err) {
+      toast(err?.message || 'Failed to expire coupons', 'danger')
+    }
   }
 
-  const confirmDelete = () => {
-    const ids = new Set(modal.items.map((i) => i.id))
-    setCoupons((list) => list.filter((c) => !ids.has(c.id)))
-    setSelected((s) => {
-      const n = new Set(s)
-      ids.forEach((id) => n.delete(id))
-      return n
-    })
-    toast(ids.size === 1 ? `${modal.items[0].code} deleted` : `${formatNumber(ids.size)} coupons deleted`, 'danger')
-    setModal(null)
+  const confirmDelete = async () => {
+    const ids = modal.items.map((i) => i.id)
+    try {
+      if (ids.length === 1) {
+        const res = await fetch(`${COUPONS_URL}/${ids[0]}`, {
+          method: 'DELETE',
+        })
+        await parseJsonResponse(res, 'Failed to delete coupon')
+      } else {
+        const res = await fetch(`${COUPONS_URL}/bulk/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids }),
+        })
+        await parseJsonResponse(res, 'Failed to delete coupons')
+      }
+      setSelected((s) => {
+        const n = new Set(s)
+        ids.forEach((id) => n.delete(id))
+        return n
+      })
+      toast(ids.length === 1 ? `${modal.items[0].code} deleted` : `${formatNumber(ids.length)} coupons deleted`, 'danger')
+      setModal(null)
+      await loadCoupons(applied)
+    } catch (err) {
+      toast(err?.message || 'Failed to delete coupon', 'danger')
+    }
   }
 
   const exportSelected = () => {
@@ -1036,10 +1013,10 @@ const Coupon = () => {
   }, [modal, coupons])
 
   const STAT_CARDS = [
-    { key: 'total', label: 'Total Coupons', value: stats.total, trend: STATS_TREND.total, icon: 'ticket' },
-    { key: 'active', label: 'Active Coupons', value: stats.active, trend: STATS_TREND.active, icon: 'checkCircle' },
-    { key: 'expired', label: 'Expired Coupons', value: stats.expired, trend: STATS_TREND.expired, icon: 'clock' },
-    { key: 'used', label: 'Total Used', value: stats.used, trend: STATS_TREND.used, icon: 'users' },
+    { key: 'total', label: 'Total Coupons', value: stats.total, icon: 'ticket' },
+    { key: 'active', label: 'Active Coupons', value: stats.active, icon: 'checkCircle' },
+    { key: 'expired', label: 'Expired Coupons', value: stats.expired, icon: 'clock' },
+    { key: 'used', label: 'Total Used', value: stats.used, icon: 'users' },
   ]
 
   return (
@@ -1071,7 +1048,6 @@ const Coupon = () => {
               <span className="Coupon-statLabel">{s.label}</span>
               <span className="Coupon-statRow">
                 <strong className="Coupon-statValue">{formatNumber(s.value)}</strong>
-                <span className="Coupon-trend">↑ {s.trend}%</span>
               </span>
             </span>
           </div>
@@ -1085,16 +1061,46 @@ const Coupon = () => {
           <input
             type="search"
             value={draft.search}
-            onChange={(e) => setDraft((d) => ({ ...d, search: e.target.value }))}
-            onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
+            onChange={(e) => {
+              const val = e.target.value
+              setDraft((d) => ({ ...d, search: val }))
+              if (val === '' && applied.search !== '') {
+                applyFilters({ ...draft, search: '' })
+              }
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && applyFilters(draft)}
             placeholder="Search by coupon code or title..."
             aria-label="Search coupons"
           />
         </div>
-        <CouponDropdown className="is-toolbar" value={draft.status} onChange={(v) => setDraft((d) => ({ ...d, status: v }))} options={STATUS_OPTIONS} ariaLabel="Filter by status" />
-        <CouponDropdown className="is-toolbar is-type" value={draft.type} onChange={(v) => setDraft((d) => ({ ...d, type: v }))} options={TYPE_OPTIONS} ariaLabel="Filter by discount type" />
-        <CouponDateRange value={draft.date} onChange={(date) => setDraft((d) => ({ ...d, date }))} />
-        <button type="button" className="Coupon-btn is-purple is-filter" onClick={applyFilters}>
+        <CouponDropdown
+          className="is-toolbar"
+          value={draft.status}
+          onChange={(v) => {
+            const next = { ...draft, status: v }
+            setDraft(next)
+            applyFilters(next)
+          }}
+          options={STATUS_OPTIONS}
+          ariaLabel="Filter by status"
+        />
+        <CouponDropdown
+          className="is-toolbar is-type"
+          value={draft.type}
+          onChange={(v) => {
+            const next = { ...draft, type: v }
+            setDraft(next)
+            applyFilters(next)
+          }}
+          options={TYPE_OPTIONS}
+          ariaLabel="Filter by discount type"
+        />
+        <CouponDateRange
+          value={draft.date}
+          onChange={(date) => setDraft((d) => ({ ...d, date }))}
+          onApply={(date) => applyFilters({ ...draft, date })}
+        />
+        <button type="button" className="Coupon-btn is-purple is-filter" onClick={() => applyFilters(draft)}>
           <CouponIcon name="filter" size={17} />
           Filter
         </button>
@@ -1195,28 +1201,69 @@ const Coupon = () => {
             </tbody>
           </table>
 
-          {rows.length === 0 && (
+          {loading ? (
+            <div className="Coupon-empty">
+              <div className="Coupon-emptyIcon">
+                <CouponIcon name="ticket" size={28} />
+              </div>
+              <h3>Loading coupons...</h3>
+              <p>Fetching discount coupons from the database.</p>
+            </div>
+          ) : loadError ? (
+            <div className="Coupon-empty">
+              <div className="Coupon-emptyIcon">
+                <CouponIcon name="warning" size={28} />
+              </div>
+              <h3>Could not load coupons</h3>
+              <p>{loadError}</p>
+              <button type="button" className="Coupon-btn is-outline" onClick={() => loadCoupons(applied)}>
+                Retry
+              </button>
+            </div>
+          ) : rows.length === 0 && (
             <div className="Coupon-empty">
               <div className="Coupon-emptyIcon">
                 <CouponIcon name="ticket" size={28} />
               </div>
               <h3>No coupons found</h3>
-              <p>Try a different search or clear your filters.</p>
-              <button type="button" className="Coupon-btn is-outline" onClick={resetFilters}>
-                Clear filters
-              </button>
+              <p>
+                {stats.total === 0
+                  ? 'No coupons saved in database yet.'
+                  : 'Try a different search or clear your filters.'}
+              </p>
+              {stats.total === 0 ? (
+                <button type="button" className="Coupon-btn is-gold" onClick={() => setModal({ type: 'form', coupon: null })}>
+                  Add New Coupon
+                </button>
+              ) : (
+                <button type="button" className="Coupon-btn is-outline" onClick={resetFilters}>
+                  Clear filters
+                </button>
+              )}
             </div>
           )}
         </div>
 
         <footer className="Coupon-footer">
           <p className="Coupon-showing">
-            {filtered.length === 0
+            {all.length === 0
               ? 'Showing 0 coupons'
-              : `Showing ${formatNumber(startIdx + 1)} to ${formatNumber(Math.min(startIdx + pageSize, filtered.length))} of ${formatNumber(filtered.length)} coupons`}
+              : `Showing ${formatNumber(startIdx + 1)} to ${formatNumber(Math.min(startIdx + pageSize, all.length))} of ${formatNumber(all.length)} coupons`}
           </p>
           <div className="Coupon-footerRight">
-            <CouponDropdown className="is-mini" value={pageSize} onChange={setPageSize} options={PAGE_SIZE_OPTIONS} ariaLabel="Rows per page" align="right" openUp />
+            <CouponDropdown
+              className="is-mini"
+              value={pageSize}
+              onChange={(v) => {
+                setPageSize(v)
+                setPage(1)
+                setSelected(new Set())
+              }}
+              options={PAGE_SIZE_OPTIONS}
+              ariaLabel="Rows per page"
+              align="right"
+              openUp
+            />
             <nav className="Coupon-pagination" aria-label="Pagination">
               <button type="button" className="Coupon-page is-arrow" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Previous page">
                 <CouponIcon name="left" size={16} />

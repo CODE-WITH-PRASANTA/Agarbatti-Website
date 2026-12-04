@@ -1,159 +1,73 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import "./ProductsMain.css";
 
-import product1 from "../../assets/WhatsApp Image 2026-11-27 at 12.05.01.jpeg";
-import product2 from "../../assets/WhatsApp Image 2026-11-27 at 12.05.02.jpeg";
-import product3 from "../../assets/WhatsApp Image 2026-11-27 at 12.05.04.jpeg";
-import product4 from "../../assets/WhatsApp Image 2026-11-27 at 12.05.06.jpeg";
-import product5 from "../../assets/WhatsApp Image 2026-11-27 at 12.05.07.jpeg";
-import product6 from "../../assets/WhatsApp Image 2026-11-27 at 12.05.09.jpeg";
-import product7 from "../../assets/WhatsApp Image 2026-11-27 at 12.05.11.jpeg";
-import product8 from "../../assets/WhatsApp Image 2026-11-27 at 12.05.13.jpeg";
-import product9 from "../../assets/WhatsApp Image 2026-11-27 at 12.05.15.jpeg";
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const BACKEND_ORIGIN = API_URL.replace(/\/api$/i, "");
+
+const resolveMediaUrl = (path) => {
+  if (!path) return "";
+  if (/^(https?:|blob:|data:)/i.test(path)) return path;
+  return `${BACKEND_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
+};
+
+const toProductSlug = (name) =>
+  String(name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+
+const mapProduct = (p) => {
+  const listPrice = Number(p.price) || 0;
+  const discount = Number(p.discount) || 0;
+  const sellingPrice = Math.round(listPrice * (1 - discount / 100));
+  const rawImages = Array.isArray(p.images) ? p.images : [];
+  const gallery = rawImages.map((imgPath, index) => ({
+    id: index + 1,
+    src: resolveMediaUrl(imgPath),
+    label: index === 0 ? "Main view" : `View ${index + 1}`,
+    alt: `${p.title} - view ${index + 1}`,
+  }));
+
+  return {
+    id: p._id,
+    _id: p._id,
+    slug: p.slug || toProductSlug(p.title),
+    name: p.title || "",
+    category: p.category?.name || "",
+    categoryId: p.category?._id || "",
+    subtitle: p.subtitle || "",
+    description: p.description || "",
+    specification: p.specification || "",
+    shippingPolicy: p.shippingPolicy || "",
+    refundPolicy: p.refundPolicy || "",
+    image: gallery[0]?.src || "",
+    gallery,
+    price: sellingPrice,
+    oldPrice: listPrice,
+    discount,
+    minOrderQuantity: Number(p.minOrderQuantity) || 1,
+    stock: Number(p.stock ?? 0),
+    maxQty: Number(p.stock) > 0 ? Number(p.stock) : 10,
+    sticks: p.sticks || "",
+    duration: p.duration || "",
+    fragrance: p.fragrance || "",
+    madeIn: p.madeIn || "Bhubaneswar, Odisha",
+    howToUse: p.howToUse || "",
+    tags: Array.isArray(p.tags) ? p.tags : [],
+    tag: Array.isArray(p.tags) && p.tags[0] ? p.tags[0] : p.category?.name || "New",
+    rating: Number(p.rating) || 0,
+    reviews: Number(p.reviews) || 0,
+    status: p.status || "Active",
+  };
+};
 
 /* Products shown per page. Pagination appears once you have more than this. */
 const ITEMS_PER_PAGE = 9;
-const MAX_PRICE = 1500;
-
-const products = [
-  {
-    id: 1,
-    name: "Devguru Pooja Gift Set",
-    category: "Gift Sets",
-    subtitle: "Premium Agarbatti Collection",
-    image: product1,
-    price: 475,
-    oldPrice: 600,
-    discount: 21,
-    sticks: "90 Sticks",
-    duration: "2 hours+",
-    fragrance: "Nostalgia",
-    tag: "Bestseller",
-    rating: 4.9,
-  },
-  {
-    id: 2,
-    name: "Bulgarian Rose",
-    category: "Dhoop Sticks",
-    subtitle: "Premium Long Dhoop",
-    image: product2,
-    price: 165,
-    oldPrice: 195,
-    discount: 15,
-    sticks: "20 Sticks",
-    duration: "90 minutes",
-    fragrance: "Rose",
-    tag: "Popular",
-    rating: 4.8,
-  },
-  {
-    id: 3,
-    name: "Festive Mini Gift Box",
-    category: "Gift Sets",
-    subtitle: "Perfect Festival Gifting",
-    image: product3,
-    price: 1199,
-    oldPrice: 2499,
-    discount: 52,
-    sticks: "7 Gift Sticks",
-    duration: "2 hours+",
-    fragrance: "Multiple",
-    tag: "Special Offer",
-    rating: 4.9,
-  },
-  {
-    id: 4,
-    name: "Divine Dhoop & Cones Set",
-    category: "Gift Sets",
-    subtitle: "Traditional Fragrance",
-    image: product4,
-    price: 1399,
-    oldPrice: 1899,
-    discount: 26,
-    sticks: "120 Sticks",
-    duration: "2 hours+",
-    fragrance: "Multiple",
-    tag: "Limited Offer",
-    rating: 4.7,
-  },
-  {
-    id: 5,
-    name: "Premium Devguru Dhoop",
-    category: "Dhoop Sticks",
-    subtitle: "Long Lasting Fragrance",
-    image: product5,
-    price: 199,
-    oldPrice: 249,
-    discount: 20,
-    sticks: "40 Sticks",
-    duration: "90 minutes",
-    fragrance: "Traditional",
-    tag: "Popular",
-    rating: 4.8,
-  },
-  {
-    id: 6,
-    name: "Natural Mogra Agarbatti",
-    category: "Agarbatti",
-    subtitle: "Fresh Floral Fragrance",
-    image: product6,
-    price: 149,
-    oldPrice: 179,
-    discount: 17,
-    sticks: "100 Sticks",
-    duration: "45 minutes",
-    fragrance: "Mogra",
-    tag: "Bestseller",
-    rating: 4.9,
-  },
-  {
-    id: 7,
-    name: "Premium Kasturi",
-    category: "Agarbatti",
-    subtitle: "Rich & Elegant Aroma",
-    image: product7,
-    price: 225,
-    oldPrice: 275,
-    discount: 18,
-    sticks: "100 Sticks",
-    duration: "60 minutes",
-    fragrance: "Kasturi",
-    tag: "Trending",
-    rating: 4.8,
-  },
-  {
-    id: 8,
-    name: "Sandalwood Agarbatti",
-    category: "Agarbatti",
-    subtitle: "Calming Sandalwood Aroma",
-    image: product8,
-    price: 175,
-    oldPrice: 220,
-    discount: 20,
-    sticks: "100 Sticks",
-    duration: "45 minutes",
-    fragrance: "Sandalwood",
-    tag: "Popular",
-    rating: 4.7,
-  },
-  {
-    id: 9,
-    name: "Divine Dhoop Collection",
-    category: "Dhoop Sticks",
-    subtitle: "A Sacred Fragrance Experience",
-    image: product9,
-    price: 299,
-    oldPrice: 349,
-    discount: 14,
-    sticks: "50 Sticks",
-    duration: "90 minutes",
-    fragrance: "Divine",
-    tag: "New Arrival",
-    rating: 4.8,
-  },
-];
-
-const categories = ["All Products", "Agarbatti", "Dhoop Sticks", "Gift Sets"];
+const DEFAULT_MAX_PRICE = 1500;
 
 const sortOptions = [
   { value: "featured", label: "Featured" },
@@ -180,13 +94,35 @@ const getPageNumbers = (current, total) => {
   return pages;
 };
 
+const WISHLIST_KEY = "devguru_wishlist";
+const CART_KEY = "devguru_cart";
+
+const readStoredList = (key) => {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
 const ProductsMain = () => {
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState(["All Products"]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [priceCeiling, setPriceCeiling] = useState(DEFAULT_MAX_PRICE);
   const [activeCategory, setActiveCategory] = useState("All Products");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("featured");
-  const [maxPrice, setMaxPrice] = useState(MAX_PRICE);
-  const [wishlist, setWishlist] = useState([]);
-  const [cartCount, setCartCount] = useState(0);
+  const [maxPrice, setMaxPrice] = useState(DEFAULT_MAX_PRICE);
+  const [wishlist, setWishlist] = useState(() =>
+    readStoredList(WISHLIST_KEY).map((w) => w.id)
+  );
+  const [cartCount, setCartCount] = useState(() =>
+    readStoredList(CART_KEY).reduce((sum, item) => sum + (Number(item.qty) || 1), 0)
+  );
   const [mobileFilter, setMobileFilter] = useState(false);
   const [notification, setNotification] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -205,13 +141,74 @@ const ProductsMain = () => {
   const sortRef = useRef(null);
   const notificationTimer = useRef(null);
 
+  const applyLoadedCatalog = useCallback((prodList) => {
+    setProducts(prodList);
+    const categoryNames = Array.from(
+      new Set(prodList.map((p) => p.category).filter(Boolean))
+    );
+    setCategories(["All Products", ...categoryNames]);
+    const highest = prodList.reduce(
+      (max, p) => Math.max(max, Number(p.price) || 0),
+      0
+    );
+    const ceiling = Math.max(
+      DEFAULT_MAX_PRICE,
+      Math.ceil(highest / 100) * 100
+    );
+    setPriceCeiling(ceiling);
+    setMaxPrice(ceiling);
+  }, []);
+
+  const loadCatalog = useCallback(async () => {
+    try {
+      setLoading(true);
+      setLoadError("");
+      const res = await fetch(`${API_URL}/products?status=Active`);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to load products");
+      }
+      const prodList = (Array.isArray(data.data) ? data.data : []).map(mapProduct);
+      applyLoadedCatalog(prodList);
+    } catch (err) {
+      setLoadError(err?.message || "Could not load products");
+    } finally {
+      setLoading(false);
+    }
+  }, [applyLoadedCatalog]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_URL}/products?status=Active`)
+      .then((res) => res.json().catch(() => null).then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!active) return;
+        if (!ok || !data?.success) {
+          throw new Error(data?.message || "Failed to load products");
+        }
+        const prodList = (Array.isArray(data.data) ? data.data : []).map(mapProduct);
+        applyLoadedCatalog(prodList);
+        setLoadError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadError(err?.message || "Could not load products");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applyLoadedCatalog]);
+
   const toggleGroup = (key) =>
     setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const activeFilterCount =
     (activeCategory !== "All Products" ? 1 : 0) +
     (search.trim() ? 1 : 0) +
-    (maxPrice < MAX_PRICE ? 1 : 0);
+    (maxPrice < priceCeiling ? 1 : 0);
 
   const filteredProducts = useMemo(() => {
     let result = [...products];
@@ -221,8 +218,12 @@ const ProductsMain = () => {
     }
 
     if (search.trim()) {
-      result = result.filter((item) =>
-        item.name.toLowerCase().includes(search.trim().toLowerCase())
+      const q = search.trim().toLowerCase();
+      result = result.filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) ||
+          item.subtitle.toLowerCase().includes(q) ||
+          item.fragrance.toLowerCase().includes(q)
       );
     }
 
@@ -237,15 +238,16 @@ const ProductsMain = () => {
     }
 
     return result;
-  }, [activeCategory, search, sort, maxPrice]);
+  }, [products, activeCategory, search, sort, maxPrice]);
 
   /* PAGINATION */
   const totalPages = Math.max(
     1,
     Math.ceil(filteredProducts.length / ITEMS_PER_PAGE)
   );
+  const safePage = Math.min(currentPage, totalPages);
 
-  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
 
   const paginatedProducts = filteredProducts.slice(
     startIndex,
@@ -257,16 +259,6 @@ const ProductsMain = () => {
     startIndex + ITEMS_PER_PAGE,
     filteredProducts.length
   );
-
-  /* Go back to page 1 whenever filters change */
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [activeCategory, search, sort, maxPrice]);
-
-  /* Safety: never stay on a page that no longer exists */
-  useEffect(() => {
-    if (currentPage > totalPages) setCurrentPage(totalPages);
-  }, [currentPage, totalPages]);
 
   /* Close sort dropdown on outside click / Escape */
   useEffect(() => {
@@ -295,7 +287,7 @@ const ProductsMain = () => {
   }, []);
 
   const goToPage = (page) => {
-    if (page < 1 || page > totalPages || page === currentPage) return;
+    if (page < 1 || page > totalPages || page === safePage) return;
     setCurrentPage(page);
 
     window.requestAnimationFrame(() => {
@@ -307,7 +299,35 @@ const ProductsMain = () => {
   };
 
   const addToCart = (product) => {
-    setCartCount((prev) => prev + 1);
+    const currentCart = readStoredList(CART_KEY);
+    const existing = currentCart.find((c) => c.id === product.id);
+    const nextCart = existing
+      ? currentCart.map((c) =>
+          c.id === product.id ? { ...c, qty: (Number(c.qty) || 1) + 1 } : c
+        )
+      : [
+          ...currentCart,
+          {
+            id: product.id,
+            slug: product.slug,
+            name: product.name,
+            fragrance: product.fragrance || product.category || "Natural",
+            price: Number(product.price) || 0,
+            image: product.image || "",
+            qty: 1,
+          },
+        ];
+
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(nextCart));
+      window.dispatchEvent(new Event("devguru-store-updated"));
+    } catch {
+      /* ignore */
+    }
+
+    setCartCount(
+      nextCart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0)
+    );
     setNotification(`${product.name} added to cart!`);
 
     window.clearTimeout(notificationTimer.current);
@@ -316,17 +336,52 @@ const ProductsMain = () => {
     }, 2500);
   };
 
-  const toggleWishlist = (id) => {
-    setWishlist((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+  const toggleWishlist = (product) => {
+    const currentWish = readStoredList(WISHLIST_KEY);
+    const exists = currentWish.some((item) => item.id === product.id);
+    const nextWish = exists
+      ? currentWish.filter((item) => item.id !== product.id)
+      : [
+          ...currentWish,
+          {
+            id: product.id,
+            slug: product.slug,
+            name: product.name,
+            category: product.category,
+            subtitle: product.subtitle,
+            fragrance: product.fragrance,
+            price: product.price,
+            oldPrice: product.oldPrice,
+            discount: product.discount,
+            image: product.image,
+          },
+        ];
+
+    try {
+      localStorage.setItem(WISHLIST_KEY, JSON.stringify(nextWish));
+      window.dispatchEvent(new Event("devguru-store-updated"));
+    } catch {
+      /* ignore */
+    }
+
+    setWishlist(nextWish.map((item) => item.id));
+    setNotification(
+      exists
+        ? `${product.name} removed from wishlist`
+        : `${product.name} added to wishlist`
     );
+    window.clearTimeout(notificationTimer.current);
+    notificationTimer.current = window.setTimeout(() => {
+      setNotification("");
+    }, 2500);
   };
 
   const resetFilters = () => {
     setActiveCategory("All Products");
     setSearch("");
     setSort("featured");
-    setMaxPrice(MAX_PRICE);
+    setMaxPrice(priceCeiling);
+    setCurrentPage(1);
   };
 
   const currentSortLabel =
@@ -358,26 +413,6 @@ const ProductsMain = () => {
 
   return (
     <section className="ProductsMain">
-      {/* PAGE INTRO */}
-      <div className="ProductsMainIntro">
-        <span className="ProductsMainEyebrow">✦ DEV GURU AGARBATTI ✦</span>
-
-        <h2>
-          Discover Our <span>Collection</span>
-        </h2>
-
-        <p>
-          Explore premium fragrances crafted to bring peace, positivity and
-          divine moments into your home.
-        </p>
-
-        <div className="ProductsMainIntroLine">
-          <span></span>
-          <i>✦</i>
-          <span></span>
-        </div>
-      </div>
-
       {/* CART NOTIFICATION */}
       {notification && (
         <div className="ProductsMainNotification" role="status">
@@ -433,13 +468,19 @@ const ProductsMain = () => {
                     type="text"
                     placeholder="Search fragrance..."
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setCurrentPage(1);
+                    }}
                   />
                   {search && (
                     <button
                       type="button"
                       className="ProductsMainSearchClear"
-                      onClick={() => setSearch("")}
+                      onClick={() => {
+                        setSearch("");
+                        setCurrentPage(1);
+                      }}
                       aria-label="Clear search"
                     >
                       ×
@@ -476,6 +517,7 @@ const ProductsMain = () => {
                       }
                       onClick={() => {
                         setActiveCategory(category);
+                        setCurrentPage(1);
                         setMobileFilter(false);
                       }}
                     >
@@ -494,7 +536,7 @@ const ProductsMain = () => {
               id: "price",
               title: "Price Range",
               hint:
-                maxPrice < MAX_PRICE
+                maxPrice < priceCeiling
                   ? `Up to ₹${maxPrice.toLocaleString("en-IN")}`
                   : "",
             })}
@@ -514,14 +556,17 @@ const ProductsMain = () => {
                 <input
                   type="range"
                   min="0"
-                  max={MAX_PRICE}
+                  max={priceCeiling}
                   step="50"
                   value={maxPrice}
-                  onChange={(e) => setMaxPrice(Number(e.target.value))}
+                  onChange={(e) => {
+                    setMaxPrice(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
                   className="ProductsMainPriceRange"
                   aria-label="Maximum price"
                   style={{
-                    "--ProductsMainFill": `${(maxPrice / MAX_PRICE) * 100}%`,
+                    "--ProductsMainFill": `${(maxPrice / priceCeiling) * 100}%`,
                   }}
                 />
 
@@ -602,6 +647,7 @@ const ProductsMain = () => {
                         }
                         onClick={() => {
                           setSort(option.value);
+                          setCurrentPage(1);
                           setSortOpen(false);
                         }}
                       >
@@ -616,24 +662,48 @@ const ProductsMain = () => {
           </div>
 
           {/* PRODUCT GRID */}
-          {filteredProducts.length > 0 ? (
+          {loading ? (
+            <div className="ProductsMainEmpty">
+              <span>✧</span>
+              <h3>Loading Products...</h3>
+              <p>Fetching our fragrance collection from the store.</p>
+            </div>
+          ) : loadError ? (
+            <div className="ProductsMainEmpty">
+              <span>✧</span>
+              <h3>Could Not Load Products</h3>
+              <p>{loadError}</p>
+              <button onClick={loadCatalog}>Retry</button>
+            </div>
+          ) : filteredProducts.length > 0 ? (
             <>
-              <div className="ProductsMainGrid" key={currentPage}>
+              <div className="ProductsMainGrid" key={safePage}>
                 {paginatedProducts.map((product) => (
                   <article className="ProductsMainCard" key={product.id}>
                     {/* IMAGE */}
                     <div className="ProductsMainImageBox">
-                      <img
-                        src={product.image}
-                        alt={product.name}
-                        loading="lazy"
-                      />
+                      <Link
+                        to={`/product/${product.slug}`}
+                        state={{ product }}
+                        className="ProductsMainCardLink"
+                        aria-label={`View ${product.name}`}
+                      >
+                        <img
+                          src={product.image}
+                          alt={product.name}
+                          loading="lazy"
+                        />
+                      </Link>
 
-                      <span className="ProductsMainDiscount">
-                        {product.discount}% OFF
-                      </span>
+                      {product.discount > 0 && (
+                        <span className="ProductsMainDiscount">
+                          {product.discount}% OFF
+                        </span>
+                      )}
 
-                      <span className="ProductsMainTag">{product.tag}</span>
+                      {product.tag && (
+                        <span className="ProductsMainTag">{product.tag}</span>
+                      )}
 
                       <button
                         className={`ProductsMainWishlist ${
@@ -641,7 +711,7 @@ const ProductsMain = () => {
                             ? "ProductsMainWishlistActive"
                             : ""
                         }`}
-                        onClick={() => toggleWishlist(product.id)}
+                        onClick={() => toggleWishlist(product)}
                         aria-label={
                           wishlist.includes(product.id)
                             ? "Remove from wishlist"
@@ -663,36 +733,54 @@ const ProductsMain = () => {
                         <span>✦</span>
                       </div>
 
-                      <h3>{product.name}</h3>
+                      <h3>
+                        <Link
+                          to={`/product/${product.slug}`}
+                          state={{ product }}
+                          className="ProductsMainTitleLink"
+                        >
+                          {product.name}
+                        </Link>
+                      </h3>
 
-                      <p className="ProductsMainSubtitle">
-                        {product.subtitle}
-                      </p>
+                      {product.subtitle && (
+                        <p className="ProductsMainSubtitle">
+                          {product.subtitle}
+                        </p>
+                      )}
 
                       <div className="ProductsMainRating">
                         <span>★★★★★</span>
-                        <small>{product.rating} / 5</small>
+                        <small>
+                          {product.rating > 0 ? `${product.rating} / 5` : "New"}
+                        </small>
                       </div>
 
-                      <div className="ProductsMainFeatures">
-                        <span>♧ {product.sticks}</span>
-                        <span>◷ {product.duration}</span>
-                        <span>✧ {product.fragrance}</span>
-                      </div>
+                      {(product.sticks || product.duration || product.fragrance) && (
+                        <div className="ProductsMainFeatures">
+                          {product.sticks && <span>♧ {product.sticks}</span>}
+                          {product.duration && <span>◷ {product.duration}</span>}
+                          {product.fragrance && <span>✧ {product.fragrance}</span>}
+                        </div>
+                      )}
 
                       <div className="ProductsMainPrice">
                         <strong>
                           ₹{product.price.toLocaleString("en-IN")}
                         </strong>
-                        <del>₹{product.oldPrice.toLocaleString("en-IN")}</del>
-                      </div>
-
-                      <div className="ProductsMainSaving">
-                        You save ₹
-                        {(product.oldPrice - product.price).toLocaleString(
-                          "en-IN"
+                        {product.oldPrice > product.price && (
+                          <del>₹{product.oldPrice.toLocaleString("en-IN")}</del>
                         )}
                       </div>
+
+                      {product.oldPrice > product.price && (
+                        <div className="ProductsMainSaving">
+                          You save ₹
+                          {(product.oldPrice - product.price).toLocaleString(
+                            "en-IN"
+                          )}
+                        </div>
+                      )}
 
                       <button
                         className="ProductsMainAddButton"
@@ -723,8 +811,8 @@ const ProductsMain = () => {
                 <div className="ProductsMainPaginationControls">
                   <button
                     className="ProductsMainPageNav"
-                    onClick={() => goToPage(currentPage - 1)}
-                    disabled={currentPage === 1}
+                    onClick={() => goToPage(safePage - 1)}
+                    disabled={safePage === 1}
                     aria-label="Previous page"
                   >
                     <span aria-hidden="true">‹</span>
@@ -732,19 +820,19 @@ const ProductsMain = () => {
                   </button>
 
                   <ul className="ProductsMainPageList">
-                    {getPageNumbers(currentPage, totalPages).map((page) =>
+                    {getPageNumbers(safePage, totalPages).map((page) =>
                       typeof page === "number" ? (
                         <li key={page}>
                           <button
                             className={`ProductsMainPageNumber ${
-                              page === currentPage
+                              page === safePage
                                 ? "ProductsMainPageActive"
                                 : ""
                             }`}
                             onClick={() => goToPage(page)}
                             aria-label={`Page ${page}`}
                             aria-current={
-                              page === currentPage ? "page" : undefined
+                              page === safePage ? "page" : undefined
                             }
                           >
                             {page}
@@ -760,8 +848,8 @@ const ProductsMain = () => {
 
                   <button
                     className="ProductsMainPageNav"
-                    onClick={() => goToPage(currentPage + 1)}
-                    disabled={currentPage === totalPages}
+                    onClick={() => goToPage(safePage + 1)}
+                    disabled={safePage === totalPages}
                     aria-label="Next page"
                   >
                     <em>Next</em>
@@ -770,7 +858,7 @@ const ProductsMain = () => {
                 </div>
 
                 <p className="ProductsMainPaginationPage">
-                  Page {currentPage} of {totalPages}
+                  Page {safePage} of {totalPages}
                 </p>
               </nav>
             </>
@@ -779,10 +867,13 @@ const ProductsMain = () => {
               <span>✧</span>
               <h3>No Products Found</h3>
               <p>
-                We couldn't find products matching your filters. Try changing
-                your search or category.
+                {products.length === 0
+                  ? "No products are currently available in the store."
+                  : "We couldn't find products matching your filters. Try changing your search or category."}
               </p>
-              <button onClick={resetFilters}>View All Products</button>
+              {products.length > 0 && (
+                <button onClick={resetFilters}>View All Products</button>
+              )}
             </div>
           )}
 

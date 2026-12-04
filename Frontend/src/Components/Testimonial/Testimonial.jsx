@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   FiUser,
   FiMail,
@@ -7,51 +7,16 @@ import {
   FiSend,
   FiArrowRight,
   FiCheckCircle,
+  FiAlertCircle,
 } from 'react-icons/fi'
 import { FaStar, FaRegStar, FaQuoteRight } from 'react-icons/fa'
 import './Testimonial.css'
 
-const STORAGE_KEY = 'devguru_testimonials'
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+const TESTIMONIALS_URL = `${API_URL}/testimonials`
 const VISIBLE_COUNT = 3
 
-const defaultReviews = [
-  {
-    id: 'd1',
-    name: 'Priya Sharma',
-    location: 'Bhubaneswar',
-    rating: 5,
-    message:
-      'Absolutely loved the fragrance! The aroma is soothing and creates a peaceful atmosphere at home.',
-  },
-  {
-    id: 'd2',
-    name: 'Rahul Das',
-    location: 'Cuttack',
-    rating: 5,
-    message:
-      'Excellent quality agarbatti with a long-lasting fragrance. Packaging is also beautiful. Highly recommended!',
-  },
-  {
-    id: 'd3',
-    name: 'Ananya Patel',
-    location: 'Puri',
-    rating: 5,
-    message:
-      'A wonderful collection of fragrances. I especially loved the Mogra and Sandalwood varieties.',
-  },
-]
-
 const initialForm = { name: '', email: '', location: '', rating: 0, message: '' }
-
-const loadReviews = () => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
-    if (Array.isArray(saved)) return [...saved, ...defaultReviews]
-  } catch (e) {
-    /* ignore */
-  }
-  return defaultReviews
-}
 
 const getInitials = (name) =>
   name
@@ -93,18 +58,43 @@ const Stars = ({ value, className = '' }) => (
 )
 
 const Testimonial = () => {
-  const [reviews, setReviews] = useState(loadReviews)
+  const [reviews, setReviews] = useState([])
+  const [loadingReviews, setLoadingReviews] = useState(Boolean(API_URL))
   const [form, setForm] = useState(initialForm)
   const [errors, setErrors] = useState({})
   const [hoverRating, setHoverRating] = useState(0)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const [success, setSuccess] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const listRef = useRef(null)
 
+  useEffect(() => {
+    if (!API_URL) return undefined
+    let active = true
+    fetch(`${TESTIMONIALS_URL}?status=Published`)
+      .then((res) => res.json().catch(() => null))
+      .then((result) => {
+        if (!active) return
+        if (result?.success && Array.isArray(result.data)) {
+          setReviews(result.data)
+        }
+      })
+      .catch(() => {
+        /* ignore offline error */
+      })
+      .finally(() => {
+        if (active) setLoadingReviews(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
   // hide success message after a few seconds
   useEffect(() => {
     if (!success) return
-    const timer = setTimeout(() => setSuccess(false), 5000)
+    const timer = setTimeout(() => setSuccess(false), 6000)
     return () => clearTimeout(timer)
   }, [success])
 
@@ -112,11 +102,13 @@ const Testimonial = () => {
     const { name, value } = e.target
     setForm((f) => ({ ...f, [name]: value }))
     if (errors[name]) setErrors((er) => ({ ...er, [name]: '' }))
+    if (submitError) setSubmitError('')
   }
 
   const setRating = (rating) => {
     setForm((f) => ({ ...f, rating }))
     if (errors.rating) setErrors((er) => ({ ...er, rating: '' }))
+    if (submitError) setSubmitError('')
   }
 
   const validate = () => {
@@ -129,43 +121,48 @@ const Testimonial = () => {
     return er
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    setSubmitError('')
     const er = validate()
     setErrors(er)
     if (Object.keys(er).length) return
 
-    const newReview = {
-      id: `u${Date.now()}`,
-      name: form.name.trim(),
-      location: form.location.trim(),
-      rating: form.rating,
-      message: form.message.trim(),
-      isNew: true,
+    if (!API_URL) {
+      setSubmitError('API endpoint is not configured')
+      return
     }
 
-    // save only user-submitted reviews (without the "new" flag)
-    const userReviews = [newReview, ...reviews.filter((r) => String(r.id).startsWith('u'))].map(
-      ({ isNew, ...rest }) => rest
-    )
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(userReviews))
+      setSubmitting(true)
+      const res = await fetch(TESTIMONIALS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          email: form.email.trim(),
+          location: form.location.trim(),
+          rating: form.rating,
+          message: form.message.trim(),
+        }),
+      })
+      const result = await res.json().catch(() => null)
+      if (!res.ok || !result?.success) {
+        throw new Error(result?.message || 'Unable to submit review right now')
+      }
+
+      setForm(initialForm)
+      setHoverRating(0)
+      setSuccess(true)
     } catch (err) {
-      /* storage may be unavailable */
+      setSubmitError(err?.message || 'Failed to submit review. Please try again.')
+    } finally {
+      setSubmitting(false)
     }
-
-    setReviews((prev) => [newReview, ...prev.map((r) => ({ ...r, isNew: false }))])
-    setForm(initialForm)
-    setHoverRating(0)
-    setSuccess(true)
-
-    setTimeout(() => {
-      listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }, 250)
   }
 
   const visibleReviews = showAll ? reviews : reviews.slice(0, VISIBLE_COUNT)
-  const totalReviews = 100 + reviews.filter((r) => String(r.id).startsWith('u')).length
+  const totalReviews = reviews.length
 
   return (
     <section className="testimonial">
@@ -344,17 +341,26 @@ const Testimonial = () => {
                 </div>
 
                 <div className="testimonial__actions">
-                  <button type="submit" className="testimonial__submit">
+                  <button type="submit" className="testimonial__submit" disabled={submitting}>
                     <FiSend />
-                    <span>Submit Your Review</span>
+                    <span>{submitting ? 'Submitting Review...' : 'Submit Your Review'}</span>
                     <FiArrowRight />
                   </button>
                 </div>
 
+                {submitError && (
+                  <div className="testimonial__submit-error" role="alert">
+                    <FiAlertCircle />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
                 {success && (
                   <div className="testimonial__success" role="status">
                     <FiCheckCircle />
-                    <span>Thank you! Your review has been added below.</span>
+                    <span>
+                      Thank you! Your review has been submitted and will appear here once published.
+                    </span>
                   </div>
                 )}
               </form>
@@ -388,9 +394,11 @@ const Testimonial = () => {
             <div className="testimonial__badge-body">
               <div className="testimonial__badge-top">
                 <FaStar />
-                <strong>{totalReviews}+</strong>
+                <strong>{totalReviews}</strong>
               </div>
-              <span className="testimonial__badge-text">Customer Reviews</span>
+              <span className="testimonial__badge-text">
+                {totalReviews === 1 ? 'Published Review' : 'Published Reviews'}
+              </span>
             </div>
             <svg
               className="testimonial__laurel testimonial__laurel--right"
@@ -402,35 +410,39 @@ const Testimonial = () => {
           </div>
         </div>
 
-        <div className="testimonial__grid">
-          {visibleReviews.map((r, i) => (
-            <article
-              key={r.id}
-              className={`testimonial__card ${r.isNew ? 'testimonial__card--new' : ''}`}
-            >
-              {r.isNew && <span className="testimonial__new-tag">New</span>}
-              <div className={`testimonial__avatar testimonial__avatar--${i % 3}`}>
-                {getInitials(r.name)}
-              </div>
-              <span className="testimonial__card-sep" aria-hidden="true" />
-              <div className="testimonial__card-body">
-                <div className="testimonial__card-top">
-                  <Stars value={r.rating} />
-                  <FaQuoteRight className="testimonial__quote" />
+        {loadingReviews ? (
+          <div className="testimonial__empty-state">Loading customer testimonials...</div>
+        ) : visibleReviews.length === 0 ? (
+          <div className="testimonial__empty-state">
+            No customer testimonials published yet. Share your experience above!
+          </div>
+        ) : (
+          <div className="testimonial__grid">
+            {visibleReviews.map((r, i) => (
+              <article key={r._id || r.id} className="testimonial__card">
+                <div className={`testimonial__avatar testimonial__avatar--${i % 3}`}>
+                  {getInitials(r.name)}
                 </div>
-                <p className="testimonial__text">“{r.message}”</p>
-                <span className="testimonial__card-line" aria-hidden="true" />
-                <div className="testimonial__person">
-                  <strong className="testimonial__name">{r.name}</strong>
-                  <span className="testimonial__place">
-                    <FiMapPin />
-                    {r.location}
-                  </span>
+                <span className="testimonial__card-sep" aria-hidden="true" />
+                <div className="testimonial__card-body">
+                  <div className="testimonial__card-top">
+                    <Stars value={r.rating} />
+                    <FaQuoteRight className="testimonial__quote" />
+                  </div>
+                  <p className="testimonial__text">“{r.message}”</p>
+                  <span className="testimonial__card-line" aria-hidden="true" />
+                  <div className="testimonial__person">
+                    <strong className="testimonial__name">{r.name}</strong>
+                    <span className="testimonial__place">
+                      <FiMapPin />
+                      {r.location}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        )}
 
         {reviews.length > VISIBLE_COUNT && (
           <div className="testimonial__more">

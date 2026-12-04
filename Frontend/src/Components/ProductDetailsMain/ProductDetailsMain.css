@@ -23,7 +23,7 @@
     radial-gradient(circle at 100% 0%, rgba(216, 174, 66, 0.14), transparent 28%),
     var(--ProductDetailsMainCream);
   color: var(--ProductDetailsMainText);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: 'Nunito Sans', 'Segoe UI', Arial, sans-serif;
   overflow-x: clip;
   box-sizing: border-box;
 }

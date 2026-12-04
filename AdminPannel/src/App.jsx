@@ -1,4 +1,3 @@
-import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import ProtectedRoutes from "./Components/ProtectedRoutes/ProtectedRoutes";
@@ -8,11 +7,15 @@ import Dashboard from "./Pages/Dashboard/Dashboard";
 import MainLayout from "./Layout/Mainlayout/Mainlayout";
 import ProductPosting from "./Components/ProductPosting/ProductPosting";
 import ProductManage from "./Components/ProductManage/ProductManage";
+import CategoryManage from "./Components/CategoryManage/CategoryManage";
 import ManageOrder from "./Components/ManageOrder/ManageOrder";
 import UserManagement from "./Components/UserManagement/UserManagement";
 import EnquryManagement from "./Components/EnquryManagement/EnquryManagement";
 import Coupon from "./Components/Coupon/Coupon";
 import Seeting from "./Components/Seeting/Seeting";
+import BlogPosting from "./Components/BlogPosting/BlogPosting";
+import BlogManage from "./Components/BlogManage/BlogManage";
+import ManageTestimonial from "./Components/ManageTestimonial/ManageTestimonial";
 
 const App = () => {
   return (
@@ -27,6 +30,10 @@ const App = () => {
             <Route index element={<Dashboard />} />
             <Route path="/products/add" element={<ProductPosting/>}/>
             <Route path="/products" element={<ProductManage/>}/>
+            <Route path="/products/category" element={<CategoryManage/>}/>
+            <Route path="/blogs/add" element={<BlogPosting/>}/>
+            <Route path="/blogs" element={<BlogManage/>}/>
+            <Route path="/testimonials" element={<ManageTestimonial/>}/>
             <Route path="/orders" element={<ManageOrder/>}/>
             <Route path="/users" element={<UserManagement/>}/>
             <Route path="/enquiry" element={<EnquryManagement/>}/>

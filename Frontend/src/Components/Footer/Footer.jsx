@@ -1,4 +1,3 @@
-import React from 'react'
 import { Link } from 'react-router-dom'
 import { FiPhone, FiMail, FiMapPin, FiInstagram, FiFacebook, FiYoutube } from 'react-icons/fi'
 import './Footer.css'
@@ -53,7 +52,7 @@ const Footer = () => {
           <div className="footer__col">
             <h4 className="footer__title">My Account</h4>
             <ul className="footer__list">
-              <li><Link to="/account" className="footer__link">Account</Link></li>
+              <li><Link to="/profile" className="footer__link">My Profile</Link></li>
               <li><Link to="/cart" className="footer__link">Add to Cart</Link></li>
             </ul>
           </div>

@@ -702,7 +702,33 @@
   font-weight: 700;
   border: 2px solid #fff;
   border-radius: 50%;
+  overflow: hidden;
   box-shadow: 0 4px 10px rgba(58, 16, 73, 0.15);
+}
+
+.UserManagement-avatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.UserManagement-provider {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  color: #5b1a7a;
+  background: #f3eafb;
+  border: 1px solid #e1cdf0;
+}
+
+.UserManagement-provider.is-google {
+  color: #1f5f8f;
+  background: #e6f2fc;
+  border-color: #c8e1f8;
 }
 
 .UserManagement-avatar.is-large {

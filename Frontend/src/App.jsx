@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -17,6 +17,7 @@ import Faq from "./Pages/Faq/Faq.jsx";
 import Contact from "./Pages/Contact/Contact.jsx";
 import Account from "./Pages/Account/Account.jsx";
 import Cart from "./Pages/Cart/Cart.jsx";
+import Wishlist from "./Pages/Wishlist/Wishlist.jsx";
 import PrivacyPolicy from "./Pages/PrivacyPolicy/PrivacyPolicy.jsx";
 import TermCondition from "./Pages/TermCondition/TermCondition.jsx";
 
@@ -24,8 +25,15 @@ import FloatingIcons from "./Components/FloatingIcons/FloatingIcons.jsx";
 import PageLoader from "./Components/PageLoader/PageLoader.jsx";
 import Products from "./Pages/Products/Products.jsx";
 import ProductDetails from "./Pages/ProductDetails/ProductDetails.jsx";
+<<<<<<< HEAD
 import Blog from "./Pages/Blog/Blog.jsx";
 import BlogDetails from "./Pages/BlogDetails/BlogDetails.jsx";
+=======
+import BlogDetails from "./Pages/BlogDetails/BlogDetails.jsx";
+
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const ACCOUNT_KEY = "devguruAccountUser";
+>>>>>>> 5d4b8acd0694efcaac165e31c3ee66bbbc6cd42c
 
 // Scroll to top
 const ScrollToTop = () => {
@@ -60,6 +68,28 @@ const InitialPageLoader = () => {
 };
 
 const App = () => {
+  useEffect(() => {
+    if (!API_URL) return undefined;
+    let active = true;
+    fetch(`${API_URL}/auth/me`, { credentials: "include" })
+      .then(async (res) => {
+        if (!active) return;
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success && data?.data) {
+          localStorage.setItem(ACCOUNT_KEY, JSON.stringify(data.data));
+        } else if (res.status === 401 || res.status === 403) {
+          localStorage.removeItem(ACCOUNT_KEY);
+        }
+        window.dispatchEvent(new Event("devguru-store-updated"));
+      })
+      .catch(() => {
+        /* ignore offline error */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <BrowserRouter>
       <ScrollToTop />
@@ -74,10 +104,13 @@ const App = () => {
         <Route path="/about" element={<About />} />
         <Route path="/faq" element={<Faq />} />
         <Route path="/contact" element={<Contact />} />
-        <Route path="/account" element={<Account />} />
+        <Route path="/login" element={<Account />} />
+        <Route path="/profile" element={<Account />} />
+        <Route path="/wishlist" element={<Wishlist />} />
         <Route path="/cart" element={<Cart />} />
         <Route path="/product" element={<Products/>} />
-        <Route path="/product-details" element={<ProductDetails/>} />
+        <Route path="/product/:slug" element={<ProductDetails/>} />
+        <Route path="/blog/:slug" element={<BlogDetails/>} />
 
         <Route path="/blog" element={<Blog/>} />
         <Route path="/blog-details" element={<BlogDetails/>} />

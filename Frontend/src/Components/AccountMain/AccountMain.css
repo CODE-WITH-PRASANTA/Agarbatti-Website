@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap');
-
 .AccountMain {
   --AccountMain-purple-deep: #3a0d55;
   --AccountMain-purple: #5b1a7a;
@@ -490,11 +488,436 @@
   width: 58px;
   height: 58px;
   border-radius: 50%;
+  overflow: hidden;
   background: var(--AccountMain-gold-soft);
   color: var(--AccountMain-purple-deep);
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 1.7rem;
   font-weight: 700;
+}
+
+.AccountMain__avatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ---------- Google Sign-In Panel ---------- */
+.AccountMain__panel--google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.AccountMain__googleCard {
+  width: 100%;
+  max-width: 400px;
+  text-align: center;
+}
+
+.AccountMain__googleBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--AccountMain-purple-soft);
+  border: 1px solid var(--AccountMain-purple-line);
+  color: var(--AccountMain-purple);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.AccountMain__googleBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 54px;
+  margin: 8px 0 24px;
+}
+
+.AccountMain__divider--auth {
+  margin: 20px 0 14px;
+}
+
+.AccountMain__googleBox--inline {
+  margin: 0;
+}
+
+.AccountMain__googleBtnSlot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.AccountMain__googleBtnSlot--busy {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.AccountMain__googleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 320px;
+  padding: 13px 22px;
+  border-radius: 999px;
+  border: 1.5px solid var(--AccountMain-purple-line);
+  background: #ffffff;
+  color: var(--AccountMain-purple-deep);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(58, 13, 85, 0.08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.AccountMain__googleBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--AccountMain-gold);
+  box-shadow: 0 12px 26px rgba(58, 13, 85, 0.14);
+}
+
+.AccountMain__googleBtn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.AccountMain__authError {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--AccountMain-rose-soft);
+  border: 1px solid #f7c2cf;
+  color: #a61e4d;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.AccountMain__googleStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--AccountMain-purple);
+}
+
+.AccountMain__spinner--purple {
+  border-color: rgba(91, 26, 122, 0.25);
+  border-top-color: var(--AccountMain-purple);
+}
+
+.AccountMain__terms {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--AccountMain-muted);
+}
+
+.AccountMain__redirectNote {
+  margin: 0 0 18px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #fff9e8;
+  border: 1px solid rgba(232, 179, 60, 0.55);
+  color: var(--AccountMain-purple-deep);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.AccountMain__orderList {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.AccountMain__orderCard {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--AccountMain-purple-line);
+  box-shadow: 0 8px 22px rgba(58, 13, 85, 0.06);
+}
+
+.AccountMain__orderTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.AccountMain__orderId {
+  display: block;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.25rem;
+  color: var(--AccountMain-purple-deep);
+}
+
+.AccountMain__orderDate {
+  font-size: 0.84rem;
+  color: var(--AccountMain-muted);
+}
+
+.AccountMain__orderBadge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--AccountMain-purple);
+  background: var(--AccountMain-purple-soft);
+}
+
+.AccountMain__orderItems {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 10px 0;
+  list-style: none;
+  border-top: 1px dashed var(--AccountMain-purple-line);
+  border-bottom: 1px dashed var(--AccountMain-purple-line);
+  font-size: 0.92rem;
+}
+
+.AccountMain__orderItems li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.AccountMain__orderFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: var(--AccountMain-muted);
+}
+
+.AccountMain__orderFoot strong {
+  font-size: 1rem;
+  color: var(--AccountMain-purple-deep);
+}
+
+.AccountMain__addrHeader {
+  margin-bottom: 18px;
+}
+
+.AccountMain__addrHeaderTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.AccountMain__addrCount {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--AccountMain-purple-deep);
+  background: linear-gradient(120deg, var(--AccountMain-gold-soft), #f4d36a);
+}
+
+.AccountMain__addrList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 14px;
+  margin: 0 0 26px;
+  padding: 0;
+  list-style: none;
+}
+
+.AccountMain__addrItem {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #ffffff 0%, #fffaf2 100%);
+  border: 1.5px solid var(--AccountMain-purple-line);
+  box-shadow: 0 8px 22px rgba(58, 13, 85, 0.06);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.AccountMain__addrItem.is-default {
+  border-color: var(--AccountMain-gold);
+  box-shadow: 0 10px 26px rgba(232, 179, 60, 0.16);
+}
+
+.AccountMain__addrHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.AccountMain__addrTag {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--AccountMain-purple-soft);
+  color: var(--AccountMain-purple-deep);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.AccountMain__addrDefault {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e7f6ed;
+  color: #1f7a44;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.AccountMain__addrPerson {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--AccountMain-purple-deep);
+  font-size: 0.98rem;
+}
+
+.AccountMain__addrPerson span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--AccountMain-muted);
+}
+
+.AccountMain__addrPerson svg {
+  width: 14px;
+  height: 14px;
+}
+
+.AccountMain__addrBody {
+  margin: 0;
+  flex: 1;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--AccountMain-ink);
+}
+
+.AccountMain__addrActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--AccountMain-purple-line);
+}
+
+.AccountMain__addrBtn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--AccountMain-purple-line);
+  background: #ffffff;
+  color: var(--AccountMain-purple);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.AccountMain__addrBtn:hover {
+  background: var(--AccountMain-purple-soft);
+  border-color: var(--AccountMain-purple);
+}
+
+.AccountMain__addrBtn--danger {
+  color: var(--AccountMain-rose);
+  border-color: rgba(214, 51, 108, 0.25);
+}
+
+.AccountMain__addrBtn--danger:hover {
+  background: var(--AccountMain-rose-soft);
+  border-color: var(--AccountMain-rose);
+}
+
+.AccountMain__addrFormCard {
+  padding: clamp(18px, 3vw, 24px);
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1.5px solid rgba(232, 179, 60, 0.42);
+  box-shadow: 0 12px 28px rgba(58, 13, 85, 0.06);
+}
+
+.AccountMain__addrFormHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.AccountMain__formSectionTitle {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--AccountMain-purple-deep);
+}
+
+.AccountMain__labelPills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.AccountMain__labelPill {
+  padding: 6px 15px;
+  border-radius: 999px;
+  border: 1.5px solid var(--AccountMain-purple-line);
+  background: #fffdf9;
+  color: var(--AccountMain-purple);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.AccountMain__labelPill.is-active {
+  border-color: var(--AccountMain-purple-deep);
+  background: var(--AccountMain-purple-deep);
+  color: var(--AccountMain-gold-soft);
+}
+
+.AccountMain__addrThree {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.85fr;
+  gap: 14px;
+}
+
+.AccountMain__addrSubmitRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .AccountMain__addrThree {
+    grid-template-columns: 1fr;
+  }
 }
 
 .AccountMain__profileText {

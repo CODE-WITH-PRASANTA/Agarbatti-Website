@@ -1,6 +1,8 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import './ContactMain.css'
 import contactImg from '../../assets/contact.png'
+
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 
 /* ---- Google Map settings: change the address here ---- */
 const MAP_QUERY = 'Bhubaneswar, Odisha 751010, India'
@@ -244,15 +246,34 @@ const ContactMain = ({ onSubmit }) => {
     try {
       setSending(true)
       if (onSubmit) {
-        await onSubmit(form) // your own API call
+        await onSubmit(form)
+        setStatus({ type: 'success', text: 'Thank you! Your message has been sent.' })
       } else {
-        // TODO: replace with your API, e.g. await fetch('/api/contact', {...})
-        await new Promise((resolve) => setTimeout(resolve, 900))
+        const res = await fetch(`${API_URL}/enquiries`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: form.name.trim(),
+            email: form.email.trim(),
+            subject: form.subject.trim(),
+            message: form.message.trim(),
+          }),
+        })
+        const data = await res.json().catch(() => null)
+        if (!res.ok || !data?.success) {
+          throw new Error(data?.message || 'Something went wrong. Please try again.')
+        }
+        setStatus({
+          type: 'success',
+          text: data.message || 'Thank you! Your message has been sent.',
+        })
       }
-      setStatus({ type: 'success', text: 'Thank you! Your message has been sent.' })
       setForm(initialForm)
     } catch (err) {
-      setStatus({ type: 'error', text: 'Something went wrong. Please try again.' })
+      setStatus({
+        type: 'error',
+        text: err?.message || 'Something went wrong. Please try again.',
+      })
     } finally {
       setSending(false)
     }
