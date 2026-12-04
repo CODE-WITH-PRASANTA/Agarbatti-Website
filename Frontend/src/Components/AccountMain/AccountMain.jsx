@@ -1,5 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import AccountSidebar from "../AccountSidebar/AccountSidebar.jsx";
+import {
+  canRetryOrderPayment,
+  formatHubStop,
+  getOrderBadgeMeta,
+  payForFailedOrder,
+} from "../../utils/razorpay.js";
+import { resolveMediaUrl } from "../../utils/media.js";
 import "./AccountMain.css";
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
@@ -7,6 +15,8 @@ const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim();
 const HAS_GOOGLE_CLIENT_ID =
   Boolean(GOOGLE_CLIENT_ID) && GOOGLE_CLIENT_ID !== "YOUR_GOOGLE_CLIENT_ID";
 const STORAGE_KEY = "devguruAccountUser";
+
+const formatOrderNo = (ord) => `ORD-${String(ord?.orderNo || "").padStart(4, "0")}`;
 
 const readUser = () => {
   try {
@@ -99,13 +109,6 @@ const BoxIcon = () => (
     <path d="M21 8l-9-5-9 5 9 5z" />
     <path d="M3 8v8l9 5 9-5V8" />
     <path d="M12 13v8" />
-  </svg>
-);
-const LogoutIcon = () => (
-  <svg {...ip}>
-    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-    <path d="M16 17l5-5-5-5" />
-    <path d="M21 12H9" />
   </svg>
 );
 const CartIcon = () => (
@@ -204,13 +207,15 @@ const PasswordToggle = ({ shown, onToggle }) => (
 
 /* ---------- Dashboard (shown after login) ---------- */
 const Dashboard = ({ user, initialTab = "profile", onUpdate, onLogout }) => {
+  const navigate = useNavigate();
   const [tab, setTab] = useState(initialTab);
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
-  const [avatarFailed, setAvatarFailed] = useState(false);
   const [errors, setErrors] = useState({});
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(Boolean(API_URL));
+  const [payingOrderId, setPayingOrderId] = useState("");
+  const [orderPayError, setOrderPayError] = useState("");
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [addressesLoading, setAddressesLoading] = useState(Boolean(API_URL));
   const [editingAddrId, setEditingAddrId] = useState("");
@@ -219,6 +224,18 @@ const Dashboard = ({ user, initialTab = "profile", onUpdate, onLogout }) => {
     email: user.email || "",
     phone: user.phone || "",
   });
+  const [avatarFile, setAvatarFile] = useState(null);
+  const [avatarPreview, setAvatarPreview] = useState("");
+  const [removeAvatar, setRemoveAvatar] = useState(false);
+  const [failedPreviewSrc, setFailedPreviewSrc] = useState("");
+  const avatarInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!avatarPreview) return undefined;
+    return () => {
+      URL.revokeObjectURL(avatarPreview);
+    };
+  }, [avatarPreview]);
   const [address, setAddress] = useState({
     label: "Home",
     name: user.name || "",
@@ -228,11 +245,27 @@ const Dashboard = ({ user, initialTab = "profile", onUpdate, onLogout }) => {
     state: "",
     pin: "",
   });
+  const [pwStep, setPwStep] = useState("idle"); // idle | sent | verified
+  const [pwOtp, setPwOtp] = useState("");
+  const [pwForm, setPwForm] = useState({ next: "", confirm: "" });
+  const [pwShowNext, setPwShowNext] = useState(false);
+  const [pwShowConfirm, setPwShowConfirm] = useState(false);
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwCooldown, setPwCooldown] = useState(0);
+  const [pwError, setPwError] = useState("");
+
+  useEffect(() => {
+    if (pwCooldown <= 0) return undefined;
+    const timer = setTimeout(() => {
+      setPwCooldown((c) => Math.max(0, c - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [pwCooldown]);
 
   useEffect(() => {
     if (!API_URL) return undefined;
     let active = true;
-    fetch(`${API_URL}/orders/my`, { credentials: "include" })
+    fetch(`${API_URL}/orders/my`, { credentials: "include", cache: "no-store" })
       .then((res) => res.json())
       .then((result) => {
         if (!active) return;
@@ -280,6 +313,33 @@ const Dashboard = ({ user, initialTab = "profile", onUpdate, onLogout }) => {
 
   const userId = user._id || user.id;
 
+  const handleAvatarSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const allowed = new Set(["image/jpeg", "image/png", "image/webp"]);
+    if (!allowed.has(file.type)) {
+      setErrors((prev) => ({ ...prev, avatar: "Please select a JPG, PNG, or WEBP image." }));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setErrors((prev) => ({ ...prev, avatar: "Profile picture must be under 5 MB." }));
+      return;
+    }
+    setErrors((prev) => ({ ...prev, avatar: "" }));
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
+    setRemoveAvatar(false);
+    setFailedPreviewSrc("");
+  };
+
+  const handleRemoveAvatar = () => {
+    setAvatarFile(null);
+    setAvatarPreview("");
+    setRemoveAvatar(true);
+    setFailedPreviewSrc("");
+    if (avatarInputRef.current) avatarInputRef.current.value = "";
+  };
+
   const saveProfile = async (e) => {
     e.preventDefault();
     const errs = {};
@@ -291,22 +351,51 @@ const Dashboard = ({ user, initialTab = "profile", onUpdate, onLogout }) => {
     try {
       setSaving(true);
       if (userId && API_URL) {
-        const res = await fetch(`${API_URL}/auth/users/${userId}/profile`, {
-          method: "PUT",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: profile.name.trim(),
-            phone: profile.phone.trim(),
-          }),
-        });
+        const useFormData = Boolean(avatarFile || removeAvatar);
+        let requestInit;
+        if (useFormData) {
+          const fd = new FormData();
+          fd.append("name", profile.name.trim());
+          fd.append("phone", profile.phone.trim());
+          if (avatarFile) {
+            fd.append("avatar", avatarFile);
+          } else if (removeAvatar) {
+            fd.append("removeAvatar", "true");
+          }
+          requestInit = {
+            method: "PUT",
+            credentials: "include",
+            body: fd,
+          };
+        } else {
+          requestInit = {
+            method: "PUT",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: profile.name.trim(),
+              phone: profile.phone.trim(),
+            }),
+          };
+        }
+
+        const res = await fetch(`${API_URL}/auth/users/${userId}/profile`, requestInit);
         const data = await res.json().catch(() => null);
         if (!res.ok || !data?.success) {
           throw new Error(data?.message || "Failed to update profile");
         }
         onUpdate(data.data);
+        setAvatarFile(null);
+        setAvatarPreview("");
+        setRemoveAvatar(false);
+        if (avatarInputRef.current) avatarInputRef.current.value = "";
       } else {
-        onUpdate({ ...user, name: profile.name.trim(), phone: profile.phone.trim() });
+        onUpdate({
+          ...user,
+          name: profile.name.trim(),
+          phone: profile.phone.trim(),
+          ...(removeAvatar ? { avatar: "" } : {}),
+        });
       }
       flash("Profile updated successfully.");
     } catch (err) {
@@ -437,59 +526,147 @@ const Dashboard = ({ user, initialTab = "profile", onUpdate, onLogout }) => {
     setTab(t);
     setErrors({});
     setNotice("");
+    setOrderPayError("");
+    setPwError("");
   };
 
-  const initial = (user.name || "D").trim().charAt(0).toUpperCase();
+  const handleSendPasswordOtp = async () => {
+    if (pwBusy) return;
+    setPwError("");
+    setNotice("");
+    setPwBusy(true);
+    try {
+      const res = await fetch(`${API_URL}/auth/change-password/send-otp`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to send OTP");
+      }
+      setPwStep("sent");
+      setPwOtp("");
+      setPwCooldown(60);
+      flash(data.message || `6-digit OTP sent to ${user.email}.`);
+    } catch (err) {
+      setPwError(err?.message || "Unable to send OTP to your Gmail.");
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
+  const handleVerifyPasswordOtp = async (e) => {
+    e.preventDefault();
+    if (pwBusy) return;
+    const cleanOtp = pwOtp.trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setPwError("Please enter the 6-digit OTP sent to your Gmail.");
+      return;
+    }
+    setPwError("");
+    setNotice("");
+    setPwBusy(true);
+    try {
+      const res = await fetch(`${API_URL}/auth/change-password/verify-otp`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ otp: cleanOtp }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Invalid OTP code");
+      }
+      setPwStep("verified");
+      flash(data.message || "OTP verified! Set your new password below.");
+    } catch (err) {
+      setPwError(err?.message || "OTP verification failed.");
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
+  const handleUpdatePassword = async (e) => {
+    e.preventDefault();
+    if (pwBusy) return;
+    if (pwForm.next.length < 6) {
+      setPwError("New password must be at least 6 characters.");
+      return;
+    }
+    if (pwForm.confirm !== pwForm.next) {
+      setPwError("Confirm password does not match new password.");
+      return;
+    }
+    setPwError("");
+    setNotice("");
+    setPwBusy(true);
+    try {
+      const res = await fetch(`${API_URL}/auth/change-password/reset`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          newPassword: pwForm.next,
+          confirmPassword: pwForm.confirm,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to update password");
+      }
+      setPwStep("idle");
+      setPwOtp("");
+      setPwForm({ next: "", confirm: "" });
+      setPwCooldown(0);
+      flash(data.message || "Password changed successfully!");
+    } catch (err) {
+      setPwError(err?.message || "Unable to change password.");
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
+  const handleRetryOrderPay = async (e, ord) => {
+    e.stopPropagation();
+    if (payingOrderId) return;
+    setOrderPayError("");
+    setNotice("");
+    setPayingOrderId(ord._id);
+    try {
+      await payForFailedOrder({
+        apiUrl: API_URL,
+        order: ord,
+        user,
+        onUnauthorized: () => navigate("/login?redirect=/profile?tab=orders"),
+        onOrderUpdate: (updated) => {
+          if (!updated?._id) return;
+          setOrders((prev) => prev.map((o) => (o._id === updated._id ? updated : o)));
+        },
+        onSuccess: (updated, msg) => {
+          if (updated?._id) {
+            setOrders((prev) => prev.map((o) => (o._id === updated._id ? updated : o)));
+          }
+          setNotice(msg || "Payment verified and order placed successfully!");
+        },
+        onError: (msg) => {
+          setOrderPayError(msg || "Payment was not completed.");
+        },
+      });
+    } catch (err) {
+      setOrderPayError(err?.message || "Unable to start payment. Please try again.");
+    } finally {
+      setPayingOrderId("");
+    }
+  };
 
   return (
     <div className="AccountMain__dashboard">
-      <aside className="AccountMain__sidebar">
-        <div className="AccountMain__profileCard">
-          <div className="AccountMain__avatar" aria-hidden="true">
-            {user.avatar && !avatarFailed ? (
-              <img
-                src={user.avatar}
-                alt={user.name || "Account avatar"}
-                className="AccountMain__avatarImg"
-                referrerPolicy="no-referrer"
-                onError={() => setAvatarFailed(true)}
-              />
-            ) : (
-              initial
-            )}
-          </div>
-          <div className="AccountMain__profileText">
-            <p className="AccountMain__profileName">{user.name}</p>
-            <p className="AccountMain__profileEmail">{user.email}</p>
-          </div>
-        </div>
-        <nav className="AccountMain__nav" aria-label="Account sections">
-          {[
-            { key: "profile", label: "My Profile", icon: <UserIcon /> },
-            { key: "orders", label: "My Orders", icon: <BoxIcon /> },
-            { key: "address", label: "Saved Address", icon: <PinIcon /> },
-          ].map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={`AccountMain__navBtn${tab === item.key ? " AccountMain__navBtn--active" : ""}`}
-              onClick={() => switchTab(item.key)}
-              aria-current={tab === item.key ? "page" : undefined}
-            >
-              {item.icon}
-              {item.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="AccountMain__navBtn AccountMain__navBtn--logout"
-            onClick={onLogout}
-          >
-            <LogoutIcon />
-            Logout
-          </button>
-        </nav>
-      </aside>
+      <AccountSidebar
+        user={user}
+        activeKey={tab}
+        onSelectTab={switchTab}
+        onLogout={onLogout}
+      />
 
       <section className="AccountMain__content" aria-live="polite">
         {notice && (
@@ -504,6 +681,65 @@ const Dashboard = ({ user, initialTab = "profile", onUpdate, onLogout }) => {
             <h2 className="AccountMain__heading">My Profile</h2>
             <p className="AccountMain__subheading">Keep your details up to date for faster checkout.</p>
             <form className="AccountMain__form" onSubmit={saveProfile} noValidate>
+              {(() => {
+                const storedAvatar = removeAvatar ? "" : resolveMediaUrl(user.avatar);
+                const previewSrc = avatarPreview || storedAvatar;
+                const showPreview = Boolean(previewSrc && failedPreviewSrc !== previewSrc);
+                const previewInitial = (profile.name || user.name || "D").trim().charAt(0).toUpperCase();
+
+                return (
+                  <div className="AccountMain__avatarEditor">
+                    <div className="AccountMain__avatarPreview">
+                      {showPreview ? (
+                        <img
+                          src={previewSrc}
+                          alt={profile.name || "Profile picture"}
+                          referrerPolicy="no-referrer"
+                          onError={() => setFailedPreviewSrc(previewSrc)}
+                        />
+                      ) : (
+                        <span>{previewInitial}</span>
+                      )}
+                    </div>
+
+                    <div className="AccountMain__avatarEditorInfo">
+                      <strong>Profile Picture</strong>
+                      <small>JPG, PNG or WEBP · Up to 5 MB</small>
+                      <div className="AccountMain__avatarEditorBtns">
+                        <input
+                          ref={avatarInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="AccountMain__hiddenFile"
+                          onChange={handleAvatarSelect}
+                        />
+                        <button
+                          type="button"
+                          className="AccountMain__addrBtn"
+                          onClick={() => avatarInputRef.current?.click()}
+                        >
+                          {previewSrc ? "Change Photo" : "Upload Photo"}
+                        </button>
+                        {previewSrc && (
+                          <button
+                            type="button"
+                            className="AccountMain__addrBtn AccountMain__addrBtn--danger"
+                            onClick={handleRemoveAvatar}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      {errors.avatar && (
+                        <p className="AccountMain__error" role="alert">
+                          {errors.avatar}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
               <Field
                 id="AccountMain-p-name"
                 label="Full Name"
@@ -554,51 +790,186 @@ const Dashboard = ({ user, initialTab = "profile", onUpdate, onLogout }) => {
           <>
             <h2 className="AccountMain__heading">My Orders</h2>
             <p className="AccountMain__subheading">
-              Track your recent Devguru Agarbatti orders and delivery details.
+              Click any order to view full item breakdown, receipt, and delivery progress.
             </p>
+
+            {orderPayError && (
+              <p className="AccountMain__orderPayAlert" role="alert">
+                {orderPayError}
+              </p>
+            )}
+
             {ordersLoading ? (
               <p className="AccountMain__subheading">Loading your orders...</p>
             ) : orders.length > 0 ? (
               <ul className="AccountMain__orderList">
-                {orders.map((ord) => (
-                  <li key={ord._id} className="AccountMain__orderCard">
-                    <div className="AccountMain__orderTop">
-                      <div>
-                        <strong className="AccountMain__orderId">
-                          ORD-{String(ord.orderNo || "").padStart(4, "0")}
-                        </strong>
-                        <span className="AccountMain__orderDate">
-                          {new Date(ord.createdAt).toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })}{" "}
-                          · {ord.paymentMethod}
-                        </span>
-                      </div>
-                      <span className="AccountMain__orderBadge">{ord.status}</span>
-                    </div>
-                    <ul className="AccountMain__orderItems">
-                      {(ord.items || []).map((it, idx) => (
-                        <li key={`${ord._id}-${idx}`}>
-                          <span>
-                            {it.name} × {it.qty}
+                {orders.map((ord) => {
+                  const badgeMeta = getOrderBadgeMeta(ord);
+                  const isPayCancelled =
+                    ord.paymentStatus === "Cancelled" ||
+                    ord.paymentStatus === "Failed" ||
+                    ord.status === "Cancelled";
+                  const canPayNow = canRetryOrderPayment(ord);
+                  const isPaying = payingOrderId === ord._id;
+
+                  return (
+                    <li
+                      key={ord._id}
+                      role="button"
+                      tabIndex={0}
+                      className={`AccountMain__orderCard${
+                        isPayCancelled ? " is-cancelled" : ""
+                      }`}
+                      onClick={() => navigate(`/orders/${ord._id}`, { state: { order: ord } })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          navigate(`/orders/${ord._id}`, { state: { order: ord } });
+                        }
+                      }}
+                    >
+                      <div className="AccountMain__orderTop">
+                        <div className="AccountMain__orderTitleRow">
+                          <strong className="AccountMain__orderId">
+                            {formatOrderNo(ord)}
+                          </strong>
+                          <span className="AccountMain__orderDate">
+                            {new Date(ord.createdAt).toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            })}
                           </span>
-                          <strong>₹{Number(it.total || 0).toLocaleString("en-IN")}</strong>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="AccountMain__orderFoot">
-                      <span>
-                        {ord.shippingAddress?.city}, {ord.shippingAddress?.state} -{" "}
-                        {ord.shippingAddress?.pin}
-                      </span>
-                      <strong>
-                        Total: ₹{Number(ord.totalAmount || 0).toLocaleString("en-IN")}
-                      </strong>
-                    </div>
-                  </li>
-                ))}
+                        </div>
+
+                        <div className="AccountMain__orderBadges">
+                          <span className={`AccountMain__payPill is-${badgeMeta.tone}`}>
+                            {badgeMeta.label}
+                          </span>
+                        </div>
+                      </div>
+
+                      <ul className="AccountMain__orderItems">
+                        {(() => {
+                          const orderItems = Array.isArray(ord.items) ? ord.items : [];
+                          const firstItem = orderItems[0];
+                          const extraCount = Math.max(0, orderItems.length - 1);
+                          if (!firstItem) return null;
+                          const thumb = resolveMediaUrl(firstItem.image);
+                          return (
+                            <li key={`${ord._id}-0`}>
+                              <div className="AccountMain__orderItemLeft">
+                                <span className="AccountMain__orderThumb">
+                                  {thumb ? (
+                                    <img src={thumb} alt={firstItem.name} />
+                                  ) : (
+                                    <BoxIcon />
+                                  )}
+                                </span>
+                                <span className="AccountMain__orderItemName">
+                                  {firstItem.name}
+                                </span>
+                                <small className="AccountMain__orderItemQty">
+                                  × {firstItem.qty}
+                                </small>
+                                {extraCount > 0 && (
+                                  <button
+                                    type="button"
+                                    className="AccountMain__orderMoreBtn"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      navigate(`/orders/${ord._id}`, { state: { order: ord } });
+                                    }}
+                                  >
+                                    +{extraCount} more
+                                  </button>
+                                )}
+                              </div>
+                              <strong>
+                                ₹{Number(firstItem.total || 0).toLocaleString("en-IN")}
+                              </strong>
+                            </li>
+                          );
+                        })()}
+                      </ul>
+
+                      {isPayCancelled && (
+                        <p className="AccountMain__orderCancelNote">
+                          {ord.notes ||
+                            (ord.paymentStatus === "Failed"
+                              ? "Payment failed during checkout."
+                              : "Payment was cancelled before completion.")}
+                        </p>
+                      )}
+
+                      {!isPayCancelled &&
+                        (ord.currentCourierHub ||
+                          ord.postalId ||
+                          ord.shippedDate ||
+                          ord.expectedDeliveryDate ||
+                          (Array.isArray(ord.nearestHubs) && ord.nearestHubs.length > 0) ||
+                          ord.deliveryDate ||
+                          ord.agentNo ||
+                          ord.agentNumber) && (
+                          <p className="AccountMain__orderTrackNote">
+                            {ord.status === "Out for Delivery" &&
+                            (ord.deliveryDate || ord.agentNo || ord.agentNumber) ? (
+                              <>
+                                <strong>Out for Delivery:</strong>
+                                {ord.deliveryDate ? ` ${ord.deliveryDate}` : ""}
+                                {ord.agentNo ? ` · Agent ${ord.agentNo}` : ""}
+                                {ord.agentNumber ? ` · 📞 ${ord.agentNumber}` : ""}
+                              </>
+                            ) : (
+                              <>
+                                {ord.currentCourierHub
+                                  ? `Hub: ${ord.currentCourierHub}`
+                                  : Array.isArray(ord.nearestHubs) && ord.nearestHubs.length > 0
+                                    ? `Hubs: ${ord.nearestHubs.map(formatHubStop).filter(Boolean).join(" → ")}`
+                                    : ""}
+                                {ord.postalId
+                                  ? `${ord.currentCourierHub || (Array.isArray(ord.nearestHubs) && ord.nearestHubs.length > 0) ? " · " : ""}Tracking ID: ${ord.postalId}`
+                                  : ""}
+                                {ord.expectedDeliveryDate
+                                  ? `${ord.currentCourierHub || ord.postalId || (Array.isArray(ord.nearestHubs) && ord.nearestHubs.length > 0) ? " · " : ""}Expected: ${ord.expectedDeliveryDate}`
+                                  : ord.shippedDate
+                                    ? `${ord.currentCourierHub || ord.postalId || (Array.isArray(ord.nearestHubs) && ord.nearestHubs.length > 0) ? " · " : ""}Shipped ${ord.shippedDate}`
+                                    : ""}
+                              </>
+                            )}
+                          </p>
+                        )}
+
+                      <div className="AccountMain__orderFoot">
+                        <span className="AccountMain__orderAddrPreview">
+                          <PinIcon />
+                          {ord.shippingAddress?.city}, {ord.shippingAddress?.state} -{" "}
+                          {ord.shippingAddress?.pin}
+                        </span>
+                        <div className="AccountMain__orderFootRight">
+                          <strong>
+                            Total: ₹{Number(ord.totalAmount || 0).toLocaleString("en-IN")}
+                          </strong>
+                          {canPayNow && (
+                            <button
+                              type="button"
+                              className="AccountMain__orderPayBtn"
+                              disabled={Boolean(payingOrderId)}
+                              onClick={(e) => handleRetryOrderPay(e, ord)}
+                            >
+                              {isPaying
+                                ? "Opening..."
+                                : `Pay ₹${Number(ord.totalAmount || 0).toLocaleString("en-IN")}`}
+                            </button>
+                          )}
+                          <span className="AccountMain__orderDetailsBtn">
+                            Details <ArrowIcon />
+                          </span>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <div className="AccountMain__empty">
@@ -621,77 +992,8 @@ const Dashboard = ({ user, initialTab = "profile", onUpdate, onLogout }) => {
 
         {tab === "address" && (
           <>
-            <div className="AccountMain__addrHeader">
-              <div className="AccountMain__addrHeaderTitle">
-                <h2 className="AccountMain__heading">Saved Addresses</h2>
-                {savedAddresses.length > 0 && (
-                  <span className="AccountMain__addrCount">
-                    {savedAddresses.length} {savedAddresses.length === 1 ? "Saved" : "Saved"}
-                  </span>
-                )}
-              </div>
-              <p className="AccountMain__subheading">
-                Manage your delivery locations for seamless one-tap checkout.
-              </p>
-            </div>
-
             {addressesLoading ? (
               <p className="AccountMain__subheading">Loading saved addresses...</p>
-            ) : savedAddresses.length > 0 ? (
-              <ul className="AccountMain__addrList">
-                {savedAddresses.map((item) => (
-                  <li
-                    key={item._id}
-                    className={`AccountMain__addrItem${item.isDefault ? " is-default" : ""}`}
-                  >
-                    <div className="AccountMain__addrHead">
-                      <span className="AccountMain__addrTag">{item.label || "Home"}</span>
-                      {item.isDefault && (
-                        <span className="AccountMain__addrDefault">
-                          <CheckIcon /> Default
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="AccountMain__addrPerson">
-                      <strong>{item.name}</strong>
-                      <span>
-                        <PhoneIcon /> +91 {item.phone}
-                      </span>
-                    </div>
-
-                    <p className="AccountMain__addrBody">
-                      {item.line}, {item.city}, {item.state} — <strong>{item.pin}</strong>
-                    </p>
-
-                    <div className="AccountMain__addrActions">
-                      {!item.isDefault && (
-                        <button
-                          type="button"
-                          className="AccountMain__addrBtn"
-                          onClick={() => setDefaultAddress(item._id)}
-                        >
-                          Set Default
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="AccountMain__addrBtn"
-                        onClick={() => startEditAddress(item)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="AccountMain__addrBtn AccountMain__addrBtn--danger"
-                        onClick={() => removeSavedAddress(item._id)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
             ) : null}
 
             <div className="AccountMain__addrFormCard">
@@ -808,6 +1110,215 @@ const Dashboard = ({ user, initialTab = "profile", onUpdate, onLogout }) => {
                 </div>
               </form>
             </div>
+
+            {!addressesLoading && savedAddresses.length > 0 && (
+              <ul className="AccountMain__addrList">
+                {savedAddresses.map((item) => (
+                  <li
+                    key={item._id}
+                    className={`AccountMain__addrItem${item.isDefault ? " is-default" : ""}`}
+                  >
+                    <div className="AccountMain__addrHead">
+                      <span className="AccountMain__addrTag">{item.label || "Home"}</span>
+                      {item.isDefault && (
+                        <span className="AccountMain__addrDefault">
+                          <CheckIcon /> Default
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="AccountMain__addrPerson">
+                      <strong>{item.name}</strong>
+                      <span>
+                        <PhoneIcon /> +91 {item.phone}
+                      </span>
+                    </div>
+
+                    <p className="AccountMain__addrBody">
+                      {item.line}, {item.city}, {item.state} — <strong>{item.pin}</strong>
+                    </p>
+
+                    <div className="AccountMain__addrActions">
+                      {!item.isDefault && (
+                        <button
+                          type="button"
+                          className="AccountMain__addrBtn"
+                          onClick={() => setDefaultAddress(item._id)}
+                        >
+                          Set Default
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="AccountMain__addrBtn"
+                        onClick={() => startEditAddress(item)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="AccountMain__addrBtn AccountMain__addrBtn--danger"
+                        onClick={() => removeSavedAddress(item._id)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+
+        {tab === "password" && (
+          <>
+            <h2 className="AccountMain__heading">Change Password</h2>
+            <p className="AccountMain__subheading">
+              Verify your identity with a 6-digit OTP sent to your Gmail before setting a new password.
+            </p>
+
+            <div className="AccountMain__pwCard">
+              <div className="AccountMain__pwSteps" aria-label="Password change steps">
+                <span className={`AccountMain__pwStep${pwStep === "idle" ? " is-active" : " is-done"}`}>
+                  1. Send OTP
+                </span>
+                <span
+                  className={`AccountMain__pwStep${
+                    pwStep === "sent" ? " is-active" : pwStep === "verified" ? " is-done" : ""
+                  }`}
+                >
+                  2. Verify OTP
+                </span>
+                <span className={`AccountMain__pwStep${pwStep === "verified" ? " is-active" : ""}`}>
+                  3. New Password
+                </span>
+              </div>
+
+              <div className="AccountMain__pwEmailBox">
+                <MailIcon />
+                <div>
+                  <small>Registered Gmail / Email</small>
+                  <strong>{user.email}</strong>
+                </div>
+              </div>
+
+              {pwError && (
+                <p className="AccountMain__orderPayAlert" role="alert">
+                  {pwError}
+                </p>
+              )}
+
+              {pwStep === "idle" && (
+                <div className="AccountMain__pwActions">
+                  <button
+                    type="button"
+                    className="AccountMain__btn AccountMain__btn--primary AccountMain__btn--auto"
+                    disabled={pwBusy}
+                    onClick={handleSendPasswordOtp}
+                  >
+                    {pwBusy ? "Sending OTP..." : "Send OTP to Gmail"}
+                  </button>
+                </div>
+              )}
+
+              {pwStep === "sent" && (
+                <form className="AccountMain__form" onSubmit={handleVerifyPasswordOtp} noValidate>
+                  <Field
+                    id="AccountMain-otp-code"
+                    label="Enter 6-Digit OTP"
+                    inputMode="numeric"
+                    maxLength={6}
+                    icon={<LockIcon />}
+                    value={pwOtp}
+                    onChange={(e) => {
+                      setPwOtp(e.target.value.replace(/\D/g, ""));
+                      if (pwError) setPwError("");
+                    }}
+                    placeholder="Enter 6-digit code from Gmail"
+                    autoComplete="one-time-code"
+                  />
+
+                  <div className="AccountMain__pwActions">
+                    <button
+                      type="submit"
+                      className="AccountMain__btn AccountMain__btn--primary AccountMain__btn--auto"
+                      disabled={pwBusy}
+                    >
+                      {pwBusy ? "Verifying..." : "Verify OTP"}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="AccountMain__btn AccountMain__btn--outline AccountMain__btn--auto"
+                      disabled={pwBusy || pwCooldown > 0}
+                      onClick={handleSendPasswordOtp}
+                    >
+                      {pwCooldown > 0 ? `Resend OTP in ${pwCooldown}s` : "Resend OTP"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {pwStep === "verified" && (
+                <form className="AccountMain__form" onSubmit={handleUpdatePassword} noValidate>
+                  <div className="AccountMain__pwVerified">
+                    <CheckIcon />
+                    <span>OTP verified for {user.email}. Create your new password.</span>
+                  </div>
+
+                  <div className="AccountMain__row">
+                    <Field
+                      id="AccountMain-new-pw"
+                      label="New Password"
+                      type={pwShowNext ? "text" : "password"}
+                      icon={<LockIcon />}
+                      value={pwForm.next}
+                      onChange={(e) => {
+                        setPwForm({ ...pwForm, next: e.target.value });
+                        if (pwError) setPwError("");
+                      }}
+                      placeholder="Min. 6 characters"
+                      autoComplete="new-password"
+                      trailing={
+                        <PasswordToggle
+                          shown={pwShowNext}
+                          onToggle={() => setPwShowNext((v) => !v)}
+                        />
+                      }
+                    />
+                    <Field
+                      id="AccountMain-confirm-pw"
+                      label="Confirm New Password"
+                      type={pwShowConfirm ? "text" : "password"}
+                      icon={<LockIcon />}
+                      value={pwForm.confirm}
+                      onChange={(e) => {
+                        setPwForm({ ...pwForm, confirm: e.target.value });
+                        if (pwError) setPwError("");
+                      }}
+                      placeholder="Re-enter new password"
+                      autoComplete="new-password"
+                      trailing={
+                        <PasswordToggle
+                          shown={pwShowConfirm}
+                          onToggle={() => setPwShowConfirm((v) => !v)}
+                        />
+                      }
+                    />
+                  </div>
+
+                  <div className="AccountMain__pwActions">
+                    <button
+                      type="submit"
+                      className="AccountMain__btn AccountMain__btn--primary AccountMain__btn--auto"
+                      disabled={pwBusy}
+                    >
+                      {pwBusy ? "Updating..." : "Change Password"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           </>
         )}
       </section>
@@ -829,7 +1340,9 @@ const AccountMain = () => {
       ? "orders"
       : tabParam === "address"
         ? "address"
-        : "profile";
+        : tabParam === "password"
+          ? "password"
+          : "profile";
 
   const [user, setUser] = useState(readUser);
   const [sessionChecked, setSessionChecked] = useState(Boolean(!API_URL));
@@ -878,7 +1391,9 @@ const AccountMain = () => {
           ? "?tab=orders"
           : initialTab === "address"
             ? "?tab=address"
-            : "";
+            : initialTab === "password"
+              ? "?tab=password"
+              : "";
       navigate(`/profile${qs}`, { replace: true });
     } else if (!user && sessionChecked && location.pathname === "/profile") {
       navigate("/login", { replace: true });

@@ -97,7 +97,7 @@ const orderSchema = new mongoose.Schema(
     },
     paymentStatus: {
       type: String,
-      enum: ["Pending", "Paid", "Failed"],
+      enum: ["Pending", "Paid", "Failed", "Cancelled"],
       default: "Pending",
     },
     razorpayOrderId: {
@@ -120,9 +120,48 @@ const orderSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    shippedDate: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    expectedDeliveryDate: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    currentCourierHub: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    postalId: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    nearestHubs: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: [],
+    },
+    deliveryDate: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    agentNo: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    agentNumber: {
+      type: String,
+      default: "",
+      trim: true,
+    },
     status: {
       type: String,
-      enum: ["Pending", "Processing", "Shipped", "Delivered", "Cancelled"],
+      enum: ["Pending", "Processing", "Shipped", "Out for Delivery", "Delivered", "Cancelled"],
       default: "Pending",
     },
   },

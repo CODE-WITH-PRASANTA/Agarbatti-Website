@@ -110,6 +110,49 @@ const getProductById = async (req, res) => {
   }
 };
 
+const findProductBySlugOrId = async (rawInput) => {
+  const rawSlug = decodeURIComponent(rawInput || "").trim().toLowerCase();
+  if (!rawSlug) return null;
+
+  let product = null;
+  if (mongoose.Types.ObjectId.isValid(rawSlug)) {
+    product = await Product.findById(rawSlug).populate(
+      "category",
+      "name slug isActive"
+    );
+  }
+
+  if (!product) {
+    product = await Product.findOne({ slug: rawSlug }).populate(
+      "category",
+      "name slug isActive"
+    );
+  }
+
+  if (!product) {
+    const normalized = toSlug(rawSlug);
+    if (normalized) {
+      product = await Product.findOne({ slug: normalized }).populate(
+        "category",
+        "name slug isActive"
+      );
+    }
+  }
+
+  if (!product) {
+    const all = await Product.find().populate("category", "name slug isActive");
+    product =
+      all.find(
+        (p) =>
+          toSlug(p.title) === rawSlug ||
+          toSlug(p.title) === toSlug(rawSlug) ||
+          String(p._id) === rawSlug
+      ) || null;
+  }
+
+  return product;
+};
+
 const getProductBySlug = async (req, res) => {
   try {
     const rawSlug = decodeURIComponent(req.params.slug || "").trim().toLowerCase();
@@ -120,32 +163,7 @@ const getProductBySlug = async (req, res) => {
       });
     }
 
-    let product = await Product.findOne({ slug: rawSlug }).populate(
-      "category",
-      "name slug isActive"
-    );
-
-    if (!product) {
-      const normalized = toSlug(rawSlug);
-      if (normalized) {
-        product = await Product.findOne({ slug: normalized }).populate(
-          "category",
-          "name slug isActive"
-        );
-      }
-    }
-
-    if (!product) {
-      const all = await Product.find().populate("category", "name slug isActive");
-      product =
-        all.find(
-          (p) =>
-            toSlug(p.title) === rawSlug ||
-            toSlug(p.title) === toSlug(rawSlug) ||
-            String(p._id) === rawSlug
-        ) || null;
-    }
-
+    const product = await findProductBySlugOrId(req.params.slug);
     if (!product) {
       return res.status(404).json({
         success: false,
@@ -161,6 +179,90 @@ const getProductBySlug = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: err.message || "Failed to fetch product",
+    });
+  }
+};
+
+/**
+ * Fetch active products related to the current product from MongoDB,
+ * prioritized by matching category, shared tags, fragrance, and recency.
+ */
+const getRelatedProducts = async (req, res) => {
+  try {
+    const rawSlug = decodeURIComponent(req.params.slug || "").trim();
+    if (!rawSlug) {
+      return res.status(400).json({
+        success: false,
+        message: "Product slug or ID is required",
+      });
+    }
+
+    const current = await findProductBySlugOrId(rawSlug);
+    if (!current) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
+    }
+
+    const limit = Math.min(12, Math.max(1, Number(req.query.limit) || 4));
+    const currentCategoryId = current.category?._id
+      ? String(current.category._id)
+      : current.category
+        ? String(current.category)
+        : "";
+    const currentFragrance = String(current.fragrance || "").trim().toLowerCase();
+    const currentTags = new Set(
+      (Array.isArray(current.tags) ? current.tags : [])
+        .map((t) => String(t).trim().toLowerCase())
+        .filter(Boolean)
+    );
+
+    const candidates = await Product.find({
+      status: "Active",
+      _id: { $ne: current._id },
+    })
+      .populate("category", "name slug isActive")
+      .sort({ createdAt: -1 });
+
+    const scored = candidates.map((item) => {
+      let score = 0;
+      const itemCategoryId = item.category?._id
+        ? String(item.category._id)
+        : item.category
+          ? String(item.category)
+          : "";
+      if (currentCategoryId && itemCategoryId === currentCategoryId) {
+        score += 10;
+      }
+      const itemFragrance = String(item.fragrance || "").trim().toLowerCase();
+      if (currentFragrance && itemFragrance && itemFragrance === currentFragrance) {
+        score += 4;
+      }
+      if (currentTags.size > 0 && Array.isArray(item.tags)) {
+        for (const t of item.tags) {
+          if (currentTags.has(String(t).trim().toLowerCase())) {
+            score += 3;
+          }
+        }
+      }
+      if (item.isBestSeller) score += 1;
+      return { item, score };
+    });
+
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return new Date(b.item.createdAt || 0) - new Date(a.item.createdAt || 0);
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: scored.slice(0, limit).map((entry) => entry.item),
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: err.message || "Failed to fetch related products",
     });
   }
 };
@@ -191,9 +293,7 @@ const createProduct = async (req, res) => {
     const duration =
       typeof req.body.duration === "string" ? req.body.duration.trim() : "";
     const madeIn =
-      typeof req.body.madeIn === "string" && req.body.madeIn.trim()
-        ? req.body.madeIn.trim()
-        : "Bhubaneswar, Odisha";
+      typeof req.body.madeIn === "string" ? req.body.madeIn.trim() : "";
     const howToUse =
       typeof req.body.howToUse === "string" ? req.body.howToUse.trim() : "";
     const shippingPolicy =
@@ -336,7 +436,7 @@ const updateProduct = async (req, res) => {
     if (typeof req.body.duration === "string") {
       product.duration = req.body.duration.trim();
     }
-    if (typeof req.body.madeIn === "string" && req.body.madeIn.trim()) {
+    if (typeof req.body.madeIn === "string") {
       product.madeIn = req.body.madeIn.trim();
     }
     if (typeof req.body.howToUse === "string") {
@@ -550,6 +650,7 @@ module.exports = {
   getProducts,
   getProductById,
   getProductBySlug,
+  getRelatedProducts,
   createProduct,
   updateProduct,
   deleteProduct,

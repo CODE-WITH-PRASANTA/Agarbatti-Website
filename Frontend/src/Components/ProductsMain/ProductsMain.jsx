@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  FiArrowRight,
+  FiClock,
+  FiFeather,
+  FiHeart,
+  FiMinus,
+  FiPackage,
+  FiPlus,
+  FiShoppingCart,
+} from "react-icons/fi";
 import "./ProductsMain.css";
+import {
+  WISHLIST_STORAGE_KEY,
+  MAX_CART_ITEM_QTY,
+  getCartQtyMap,
+  readStoredList,
+  updateProductCartQty,
+} from "../../utils/cart";
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 const BACKEND_ORIGIN = API_URL.replace(/\/api$/i, "");
@@ -49,25 +66,24 @@ const mapProduct = (p) => {
     price: sellingPrice,
     oldPrice: listPrice,
     discount,
-    minOrderQuantity: Number(p.minOrderQuantity) || 1,
-    stock: Number(p.stock ?? 0),
-    maxQty: Number(p.stock) > 0 ? Number(p.stock) : 10,
+    minOrderQuantity: Number(p.minOrderQuantity) || 0,
+    stock: Math.max(0, Number(p.stock ?? 0)),
+    maxQty: Number(p.stock) > 0 ? Number(p.stock) : 0,
     sticks: p.sticks || "",
     duration: p.duration || "",
     fragrance: p.fragrance || "",
-    madeIn: p.madeIn || "Bhubaneswar, Odisha",
+    madeIn: p.madeIn || "",
     howToUse: p.howToUse || "",
     tags: Array.isArray(p.tags) ? p.tags : [],
-    tag: Array.isArray(p.tags) && p.tags[0] ? p.tags[0] : p.category?.name || "New",
+    isBestSeller: Boolean(p.isBestSeller),
     rating: Number(p.rating) || 0,
     reviews: Number(p.reviews) || 0,
-    status: p.status || "Active",
+    status: p.status || "",
   };
 };
 
 /* Products shown per page. Pagination appears once you have more than this. */
 const ITEMS_PER_PAGE = 9;
-const DEFAULT_MAX_PRICE = 1500;
 
 const sortOptions = [
   { value: "featured", label: "Featured" },
@@ -94,35 +110,22 @@ const getPageNumbers = (current, total) => {
   return pages;
 };
 
-const WISHLIST_KEY = "devguru_wishlist";
-const CART_KEY = "devguru_cart";
-
-const readStoredList = (key) => {
-  try {
-    const raw = localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-};
+const WISHLIST_KEY = WISHLIST_STORAGE_KEY;
 
 const ProductsMain = () => {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState(["All Products"]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [priceCeiling, setPriceCeiling] = useState(DEFAULT_MAX_PRICE);
+  const [priceCeiling, setPriceCeiling] = useState(0);
   const [activeCategory, setActiveCategory] = useState("All Products");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("featured");
-  const [maxPrice, setMaxPrice] = useState(DEFAULT_MAX_PRICE);
+  const [maxPrice, setMaxPrice] = useState(0);
   const [wishlist, setWishlist] = useState(() =>
     readStoredList(WISHLIST_KEY).map((w) => w.id)
   );
-  const [cartCount, setCartCount] = useState(() =>
-    readStoredList(CART_KEY).reduce((sum, item) => sum + (Number(item.qty) || 1), 0)
-  );
+  const [cartQtyMap, setCartQtyMap] = useState(() => getCartQtyMap());
   const [mobileFilter, setMobileFilter] = useState(false);
   const [notification, setNotification] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -151,10 +154,7 @@ const ProductsMain = () => {
       (max, p) => Math.max(max, Number(p.price) || 0),
       0
     );
-    const ceiling = Math.max(
-      DEFAULT_MAX_PRICE,
-      Math.ceil(highest / 100) * 100
-    );
+    const ceiling = highest > 0 ? Math.ceil(highest / 100) * 100 : 0;
     setPriceCeiling(ceiling);
     setMaxPrice(ceiling);
   }, []);
@@ -227,7 +227,9 @@ const ProductsMain = () => {
       );
     }
 
-    result = result.filter((item) => item.price <= maxPrice);
+    if (priceCeiling > 0) {
+      result = result.filter((item) => item.price <= maxPrice);
+    }
 
     if (sort === "low") {
       result.sort((a, b) => a.price - b.price);
@@ -238,7 +240,7 @@ const ProductsMain = () => {
     }
 
     return result;
-  }, [products, activeCategory, search, sort, maxPrice]);
+  }, [products, activeCategory, search, sort, maxPrice, priceCeiling]);
 
   /* PAGINATION */
   const totalPages = Math.max(
@@ -281,6 +283,24 @@ const ProductsMain = () => {
     };
   }, [sortOpen]);
 
+  /* Keep inline quantity counters synced with global cart changes */
+  useEffect(() => {
+    const syncCartState = () => {
+      setCartQtyMap(getCartQtyMap());
+    };
+    window.addEventListener("devguru-store-updated", syncCartState);
+    window.addEventListener("storage", syncCartState);
+    return () => {
+      window.removeEventListener("devguru-store-updated", syncCartState);
+      window.removeEventListener("storage", syncCartState);
+    };
+  }, []);
+
+  const cartCount = useMemo(
+    () => Object.values(cartQtyMap).reduce((sum, qty) => sum + qty, 0),
+    [cartQtyMap]
+  );
+
   /* Clear timer on unmount */
   useEffect(() => {
     return () => window.clearTimeout(notificationTimer.current);
@@ -298,42 +318,30 @@ const ProductsMain = () => {
     });
   };
 
-  const addToCart = (product) => {
-    const currentCart = readStoredList(CART_KEY);
-    const existing = currentCart.find((c) => c.id === product.id);
-    const nextCart = existing
-      ? currentCart.map((c) =>
-          c.id === product.id ? { ...c, qty: (Number(c.qty) || 1) + 1 } : c
-        )
-      : [
-          ...currentCart,
-          {
-            id: product.id,
-            slug: product.slug,
-            name: product.name,
-            fragrance: product.fragrance || product.category || "Natural",
-            price: Number(product.price) || 0,
-            image: product.image || "",
-            qty: 1,
-          },
-        ];
+  const handleCartDelta = (product, delta) => {
+    const { qty, capped, maxQty } = updateProductCartQty({
+      product,
+      delta,
+      apiUrl: API_URL,
+    });
+    setCartQtyMap(getCartQtyMap());
 
-    try {
-      localStorage.setItem(CART_KEY, JSON.stringify(nextCart));
-      window.dispatchEvent(new Event("devguru-store-updated"));
-    } catch {
-      /* ignore */
+    let message = "";
+    if (delta > 0 && capped) {
+      message = `Maximum ${maxQty} units allowed per order for ${product.name}`;
+    } else if (delta > 0 && qty === 1) {
+      message = `${product.name} added to cart!`;
+    } else if (delta < 0 && qty === 0) {
+      message = `${product.name} removed from cart`;
     }
 
-    setCartCount(
-      nextCart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0)
-    );
-    setNotification(`${product.name} added to cart!`);
-
-    window.clearTimeout(notificationTimer.current);
-    notificationTimer.current = window.setTimeout(() => {
-      setNotification("");
-    }, 2500);
+    if (message) {
+      setNotification(message);
+      window.clearTimeout(notificationTimer.current);
+      notificationTimer.current = window.setTimeout(() => {
+        setNotification("");
+      }, 2500);
+    }
   };
 
   const toggleWishlist = (product) => {
@@ -566,7 +574,9 @@ const ProductsMain = () => {
                   className="ProductsMainPriceRange"
                   aria-label="Maximum price"
                   style={{
-                    "--ProductsMainFill": `${(maxPrice / priceCeiling) * 100}%`,
+                    "--ProductsMainFill": `${
+                      priceCeiling > 0 ? (maxPrice / priceCeiling) * 100 : 100
+                    }%`,
                   }}
                 />
 
@@ -678,8 +688,21 @@ const ProductsMain = () => {
           ) : filteredProducts.length > 0 ? (
             <>
               <div className="ProductsMainGrid" key={safePage}>
-                {paginatedProducts.map((product) => (
-                  <article className="ProductsMainCard" key={product.id}>
+                {paginatedProducts.map((product) => {
+                  const cartQty = cartQtyMap[product.id] || 0;
+                  const maxQty =
+                    product.stock > 0
+                      ? Math.min(MAX_CART_ITEM_QTY, product.stock)
+                      : MAX_CART_ITEM_QTY;
+                  const hoverImage = product.gallery?.[1]?.src || "";
+                  const liked = wishlist.includes(product.id);
+                  const saving =
+                    product.oldPrice > product.price
+                      ? product.oldPrice - product.price
+                      : 0;
+
+                  return (
+                    <article className="ProductsMainCard" key={product.id}>
                     {/* IMAGE */}
                     <div className="ProductsMainImageBox">
                       <Link
@@ -688,11 +711,23 @@ const ProductsMain = () => {
                         className="ProductsMainCardLink"
                         aria-label={`View ${product.name}`}
                       >
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          loading="lazy"
-                        />
+                        {product.image && (
+                          <img
+                            src={product.image}
+                            alt={product.name}
+                            className="ProductsMainImgMain"
+                            loading="lazy"
+                          />
+                        )}
+                        {hoverImage && (
+                          <img
+                            src={hoverImage}
+                            alt=""
+                            aria-hidden="true"
+                            className="ProductsMainImgHover"
+                            loading="lazy"
+                          />
+                        )}
                       </Link>
 
                       {product.discount > 0 && (
@@ -701,37 +736,42 @@ const ProductsMain = () => {
                         </span>
                       )}
 
-                      {product.tag && (
-                        <span className="ProductsMainTag">{product.tag}</span>
+                      {product.isBestSeller && product.status !== "Inactive" && (
+                        <span className="ProductsMainTag">★ Best Seller</span>
                       )}
 
                       <button
+                        type="button"
                         className={`ProductsMainWishlist ${
-                          wishlist.includes(product.id)
-                            ? "ProductsMainWishlistActive"
-                            : ""
+                          liked ? "ProductsMainWishlistActive" : ""
                         }`}
                         onClick={() => toggleWishlist(product)}
                         aria-label={
-                          wishlist.includes(product.id)
-                            ? "Remove from wishlist"
-                            : "Add to wishlist"
+                          liked ? "Remove from wishlist" : "Add to wishlist"
                         }
+                        title={liked ? "Saved in wishlist" : "Save to wishlist"}
                       >
-                        {wishlist.includes(product.id) ? "♥" : "♡"}
+                        <FiHeart />
                       </button>
 
-                      <div className="ProductsMainImageOverlay">
-                        <span>✦ Premium Fragrance ✦</span>
+                      <div className="ProductsMainImageOverlay" aria-hidden="true">
+                        <span>
+                          {product.fragrance
+                            ? `✦ ${product.fragrance}`
+                            : "View Details"}{" "}
+                          <FiArrowRight />
+                        </span>
                       </div>
                     </div>
 
                     {/* PRODUCT DETAILS */}
                     <div className="ProductsMainDetails">
-                      <div className="ProductsMainProductCategory">
-                        {product.category}
-                        <span>✦</span>
-                      </div>
+                      {product.category && (
+                        <div className="ProductsMainProductCategory">
+                          <span>{product.category}</span>
+                          <i aria-hidden="true" />
+                        </div>
+                      )}
 
                       <h3>
                         <Link
@@ -749,50 +789,112 @@ const ProductsMain = () => {
                         </p>
                       )}
 
-                      <div className="ProductsMainRating">
-                        <span>★★★★★</span>
-                        <small>
-                          {product.rating > 0 ? `${product.rating} / 5` : "New"}
-                        </small>
-                      </div>
-
-                      {(product.sticks || product.duration || product.fragrance) && (
-                        <div className="ProductsMainFeatures">
-                          {product.sticks && <span>♧ {product.sticks}</span>}
-                          {product.duration && <span>◷ {product.duration}</span>}
-                          {product.fragrance && <span>✧ {product.fragrance}</span>}
+                      {product.rating > 0 && (
+                        <div className="ProductsMainRating">
+                          <span
+                            className="ProductsMainStars"
+                            aria-label={`${product.rating} out of 5 stars`}
+                          >
+                            <em className="ProductsMainStarsBase">★★★★★</em>
+                            <em
+                              className="ProductsMainStarsFill"
+                              style={{ width: `${(product.rating / 5) * 100}%` }}
+                            >
+                              ★★★★★
+                            </em>
+                          </span>
+                          <small>
+                            {product.rating.toFixed(1)}
+                            {product.reviews > 0
+                              ? ` (${product.reviews} ${
+                                  product.reviews === 1 ? "review" : "reviews"
+                                })`
+                              : ""}
+                          </small>
                         </div>
                       )}
 
-                      <div className="ProductsMainPrice">
-                        <strong>
-                          ₹{product.price.toLocaleString("en-IN")}
-                        </strong>
-                        {product.oldPrice > product.price && (
-                          <del>₹{product.oldPrice.toLocaleString("en-IN")}</del>
-                        )}
-                      </div>
-
-                      {product.oldPrice > product.price && (
-                        <div className="ProductsMainSaving">
-                          You save ₹
-                          {(product.oldPrice - product.price).toLocaleString(
-                            "en-IN"
+                      {(product.sticks || product.duration || product.fragrance) && (
+                        <div className="ProductsMainFeatures">
+                          {product.sticks && (
+                            <span title={product.sticks}>
+                              <FiPackage className="ProductsMainFeatureIcon" />
+                              <em>{product.sticks}</em>
+                            </span>
+                          )}
+                          {product.duration && (
+                            <span title={product.duration}>
+                              <FiClock className="ProductsMainFeatureIcon" />
+                              <em>{product.duration}</em>
+                            </span>
+                          )}
+                          {product.fragrance && (
+                            <span title={product.fragrance}>
+                              <FiFeather className="ProductsMainFeatureIcon" />
+                              <em>{product.fragrance}</em>
+                            </span>
                           )}
                         </div>
                       )}
 
-                      <button
-                        className="ProductsMainAddButton"
-                        onClick={() => addToCart(product)}
-                      >
-                        <span>🛒</span>
-                        ADD TO CART
-                        <span className="ProductsMainButtonArrow">→</span>
-                      </button>
+                      <div className="ProductsMainPrice">
+                        <div className="ProductsMainPriceNums">
+                          <strong>
+                            ₹{product.price.toLocaleString("en-IN")}
+                          </strong>
+                          {product.oldPrice > product.price && (
+                            <del>₹{product.oldPrice.toLocaleString("en-IN")}</del>
+                          )}
+                        </div>
+                        {saving > 0 && (
+                          <span className="ProductsMainSaving">
+                            Save ₹{saving.toLocaleString("en-IN")}
+                          </span>
+                        )}
+                      </div>
+
+                      {cartQty > 0 ? (
+                        <div
+                          className="ProductsMainQtyControl"
+                          role="group"
+                          aria-label={`${product.name} quantity in cart`}
+                        >
+                          <button
+                            type="button"
+                            className="ProductsMainQtyBtn"
+                            onClick={() => handleCartDelta(product, -1)}
+                            aria-label={`Decrease ${product.name} quantity`}
+                          >
+                            <FiMinus />
+                          </button>
+                          <span className="ProductsMainQtyValue" aria-live="polite">
+                            {cartQty} in cart
+                          </span>
+                          <button
+                            type="button"
+                            className="ProductsMainQtyBtn"
+                            onClick={() => handleCartDelta(product, 1)}
+                            disabled={cartQty >= maxQty}
+                            aria-label={`Increase ${product.name} quantity`}
+                          >
+                            <FiPlus />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="ProductsMainAddButton"
+                          onClick={() => handleCartDelta(product, 1)}
+                        >
+                          <FiShoppingCart className="ProductsMainCartIcon" />
+                          <span>Add to Cart</span>
+                          <FiArrowRight className="ProductsMainButtonArrow" />
+                        </button>
+                      )}
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
 
               {/* PAGINATION */}

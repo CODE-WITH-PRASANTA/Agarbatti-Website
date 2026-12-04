@@ -16,6 +16,7 @@ import Seeting from "./Components/Seeting/Seeting";
 import BlogPosting from "./Components/BlogPosting/BlogPosting";
 import BlogManage from "./Components/BlogManage/BlogManage";
 import ManageTestimonial from "./Components/ManageTestimonial/ManageTestimonial";
+import ManageProductReview from "./Components/ManageProductReview/ManageProductReview";
 
 const App = () => {
   return (
@@ -31,6 +32,7 @@ const App = () => {
             <Route path="/products/add" element={<ProductPosting/>}/>
             <Route path="/products" element={<ProductManage/>}/>
             <Route path="/products/category" element={<CategoryManage/>}/>
+            <Route path="/products/reviews" element={<ManageProductReview/>}/>
             <Route path="/blogs/add" element={<BlogPosting/>}/>
             <Route path="/blogs" element={<BlogManage/>}/>
             <Route path="/testimonials" element={<ManageTestimonial/>}/>

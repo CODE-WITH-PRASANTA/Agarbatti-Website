@@ -1,6 +1,7 @@
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import { NavLink, Link, useLocation } from 'react-router-dom'
 import { FiHeart, FiShoppingCart, FiUser, FiMenu, FiX } from 'react-icons/fi'
+import { resolveMediaUrl } from '../../utils/media.js'
 import './Navbar.css'
 import logo from '../../assets/Devguru.png'
 
@@ -66,8 +67,11 @@ const Navbar = () => {
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState('')
   const snapshot = useSyncExternalStore(subscribeStore, getStoreSnapshot, () => '[]|[]|')
   const store = parseSnapshot(snapshot)
+  const avatarUrl = resolveMediaUrl(store.user?.avatar)
+  const showAvatar = Boolean(store.user && avatarUrl && failedAvatarUrl !== avatarUrl)
 
   useEffect(() => {
     window.dispatchEvent(new Event('devguru-store-updated'))
@@ -155,11 +159,21 @@ const Navbar = () => {
 
             <Link
               to={store.user ? '/profile' : '/login'}
-              className="navbar__btn navbar__btn--account"
+              className={`navbar__btn navbar__btn--account${showAvatar ? ' has-avatar' : ''}`}
               aria-label={store.user ? `Account (${loginLabel})` : 'Login'}
               title={store.user ? `Account (${loginLabel})` : 'Login'}
             >
-              <FiUser className="navbar__btn-icon" />
+              {showAvatar ? (
+                <img
+                  src={avatarUrl}
+                  alt={loginLabel}
+                  className="navbar__avatar-img"
+                  referrerPolicy="no-referrer"
+                  onError={() => setFailedAvatarUrl(avatarUrl)}
+                />
+              ) : (
+                <FiUser className="navbar__btn-icon" />
+              )}
               <span className="navbar__btn-text">{loginLabel}</span>
             </Link>
           </div>
@@ -208,10 +222,20 @@ const Navbar = () => {
 
           <Link
             to={store.user ? '/profile' : '/login'}
-            className="navbar__btn navbar__btn--account"
+            className={`navbar__btn navbar__btn--account${showAvatar ? ' has-avatar' : ''}`}
             onClick={closeMenu}
           >
-            <FiUser className="navbar__btn-icon" />
+            {showAvatar ? (
+              <img
+                src={avatarUrl}
+                alt={loginLabel}
+                className="navbar__avatar-img"
+                referrerPolicy="no-referrer"
+                onError={() => setFailedAvatarUrl(avatarUrl)}
+              />
+            ) : (
+              <FiUser className="navbar__btn-icon" />
+            )}
             <span className="navbar__btn-text">{loginLabel}</span>
           </Link>
         </div>

@@ -215,6 +215,24 @@
   color: var(--navbar-purple);
   background: transparent;
   border: 1.5px solid var(--navbar-purple);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.navbar__btn--account.has-avatar {
+  padding: 0 16px 0 6px;
+}
+
+.navbar__avatar-img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1.5px solid var(--navbar-gold);
+  background: var(--navbar-gold-light);
 }
 
 .navbar__btn--account:hover {

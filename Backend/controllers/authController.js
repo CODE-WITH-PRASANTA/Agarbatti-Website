@@ -1,11 +1,22 @@
 const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
 const mongoose = require("mongoose");
 const { OAuth2Client } = require("google-auth-library");
+
+const removeLocalAvatarFile = (avatarPath) => {
+  if (typeof avatarPath !== "string" || !avatarPath.startsWith("/uploads/avatars/")) {
+    return;
+  }
+  const filePath = path.join(__dirname, "..", avatarPath.replace(/^\/+/, ""));
+  fs.unlink(filePath, () => {});
+};
 const User = require("../models/User");
 const {
   setAuthCookie,
   clearAuthCookie,
 } = require("../middleware/authMiddleware");
+const { sendPasswordOtpEmail } = require("../utils/mailer");
 
 const getGoogleClientId = () => (process.env.GOOGLE_CLIENT_ID || "").trim();
 
@@ -28,7 +39,16 @@ const verifyPassword = (password, storedHash) => {
 const sanitizeUser = (doc) => {
   const obj = doc && typeof doc.toObject === "function" ? doc.toObject() : { ...doc };
   delete obj.passwordHash;
+  delete obj.passwordOtpHash;
+  delete obj.passwordOtpExpiresAt;
+  delete obj.passwordOtpVerified;
+  delete obj.passwordOtpAttempts;
   return obj;
+};
+
+const hashOtp = (otp) => {
+  const secret = (process.env.JWT_SECRET || "devguru_otp_secret").trim();
+  return crypto.createHmac("sha256", secret).update(String(otp)).digest("hex");
 };
 
 const getNextUserNo = async () => {
@@ -410,6 +430,13 @@ const updateUserProfile = async (req, res) => {
 
     user.name = name;
     user.phone = phone;
+    if (req.file) {
+      removeLocalAvatarFile(user.avatar);
+      user.avatar = `/uploads/avatars/${req.file.filename}`;
+    } else if (req.body.removeAvatar === true || req.body.removeAvatar === "true") {
+      removeLocalAvatarFile(user.avatar);
+      user.avatar = "";
+    }
     const updated = await user.save();
 
     return res.status(200).json({
@@ -644,6 +671,184 @@ const deleteUserAddress = async (req, res) => {
   }
 };
 
+const sendChangePasswordOtp = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select(
+      "+passwordOtpHash +passwordOtpExpiresAt +passwordOtpVerified +passwordOtpAttempts"
+    );
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    const otp = String(crypto.randomInt(100000, 1000000));
+    user.passwordOtpHash = hashOtp(otp);
+    user.passwordOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    user.passwordOtpVerified = false;
+    user.passwordOtpAttempts = 0;
+    await user.save();
+
+    await sendPasswordOtpEmail({
+      to: user.email,
+      name: user.name || "Customer",
+      otp,
+      expiresMinutes: 10,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `OTP sent to ${user.email}`,
+      data: {
+        email: user.email,
+        expiresInSeconds: 600,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: err?.message || "Failed to send OTP email",
+    });
+  }
+};
+
+const verifyChangePasswordOtp = async (req, res) => {
+  try {
+    const otp = typeof req.body.otp === "string" ? req.body.otp.trim() : "";
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid 6-digit OTP",
+      });
+    }
+
+    const user = await User.findById(req.user._id).select(
+      "+passwordOtpHash +passwordOtpExpiresAt +passwordOtpVerified +passwordOtpAttempts"
+    );
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    if (!user.passwordOtpHash || !user.passwordOtpExpiresAt) {
+      return res.status(400).json({
+        success: false,
+        message: "Please request an OTP first",
+      });
+    }
+
+    if (Date.now() > new Date(user.passwordOtpExpiresAt).getTime()) {
+      user.passwordOtpHash = "";
+      user.passwordOtpExpiresAt = null;
+      user.passwordOtpVerified = false;
+      user.passwordOtpAttempts = 0;
+      await user.save();
+      return res.status(400).json({
+        success: false,
+        message: "OTP has expired. Please request a new OTP.",
+      });
+    }
+
+    if (Number(user.passwordOtpAttempts || 0) >= 5) {
+      return res.status(429).json({
+        success: false,
+        message: "Too many incorrect attempts. Please request a new OTP.",
+      });
+    }
+
+    const expectedBuf = Buffer.from(user.passwordOtpHash, "utf8");
+    const providedBuf = Buffer.from(hashOtp(otp), "utf8");
+    const matches =
+      expectedBuf.length === providedBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, providedBuf);
+
+    if (!matches) {
+      user.passwordOtpAttempts = Number(user.passwordOtpAttempts || 0) + 1;
+      await user.save();
+      return res.status(400).json({
+        success: false,
+        message: "Invalid OTP. Please check your Gmail and try again.",
+      });
+    }
+
+    user.passwordOtpVerified = true;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "OTP verified. Enter your new password below.",
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: err?.message || "Failed to verify OTP",
+    });
+  }
+};
+
+const changePasswordWithOtp = async (req, res) => {
+  try {
+    const newPassword =
+      typeof req.body.newPassword === "string" ? req.body.newPassword : "";
+    const confirmPassword =
+      typeof req.body.confirmPassword === "string" ? req.body.confirmPassword : "";
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 6 characters",
+      });
+    }
+    if (confirmPassword !== newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Passwords do not match",
+      });
+    }
+
+    const user = await User.findById(req.user._id).select(
+      "+passwordHash +passwordOtpHash +passwordOtpExpiresAt +passwordOtpVerified +passwordOtpAttempts"
+    );
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    if (
+      !user.passwordOtpVerified ||
+      !user.passwordOtpExpiresAt ||
+      Date.now() > new Date(user.passwordOtpExpiresAt).getTime()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please verify your OTP before changing password",
+      });
+    }
+
+    user.passwordHash = hashPassword(newPassword);
+    user.passwordOtpHash = "";
+    user.passwordOtpExpiresAt = null;
+    user.passwordOtpVerified = false;
+    user.passwordOtpAttempts = 0;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Password changed successfully!",
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: err?.message || "Failed to update password",
+    });
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
@@ -655,4 +860,7 @@ module.exports = {
   updateUserAddress,
   addUserAddress,
   deleteUserAddress,
+  sendChangePasswordOtp,
+  verifyChangePasswordOtp,
+  changePasswordWithOtp,
 };

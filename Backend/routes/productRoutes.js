@@ -6,6 +6,7 @@ const {
   getProducts,
   getProductById,
   getProductBySlug,
+  getRelatedProducts,
   createProduct,
   updateProduct,
   deleteProduct,
@@ -65,6 +66,7 @@ const uploadImages = (req, res, next) => {
 router.get("/", getProducts);
 router.patch("/bulk/status", bulkUpdateStatus);
 router.post("/bulk/delete", bulkDeleteProducts);
+router.get("/related/:slug", getRelatedProducts);
 router.get("/slug/:slug", getProductBySlug);
 router.get("/:id", getProductById);
 router.post("/", uploadImages, createProduct);

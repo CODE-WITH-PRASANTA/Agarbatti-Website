@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { FiClock, FiDroplet, FiFeather, FiPackage, FiShoppingCart, FiCheck } from 'react-icons/fi'
+import { FiClock, FiDroplet, FiFeather, FiPackage, FiShoppingCart } from 'react-icons/fi'
 import './HomeBestsellers.css'
-import fallbackImg from '../../assets/WhatsApp Image 2026-11-27 at 12.05.01.jpeg'
+import {
+  MAX_CART_ITEM_QTY,
+  getCartQtyMap,
+  updateProductCartQty,
+} from '../../utils/cart'
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 const BACKEND_ORIGIN = API_URL.replace(/\/api$/i, '')
-const CART_KEY = 'devguru_cart'
 
 const resolveMediaUrl = (path) => {
   if (!path) return ''
@@ -23,40 +26,39 @@ const toProductSlug = (name) =>
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
 
-const readStoredCart = () => {
-  try {
-    const raw = localStorage.getItem(CART_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
 const mapBestSeller = (p) => {
   const mrp = Number(p.price) || 0
   const discount = Math.min(100, Math.max(0, Number(p.discount) || 0))
   const price = Math.round(mrp * (1 - discount / 100))
   const imgs = Array.isArray(p.images) ? p.images.map(resolveMediaUrl).filter(Boolean) : []
-  const mainImg = imgs[0] || fallbackImg
+  const mainImg = imgs[0] || ''
   const hoverImg = imgs[1] || mainImg
+  const badge =
+    discount > 0 && p.isBestSeller
+      ? `${discount}% off • Best Seller`
+      : discount > 0
+        ? `${discount}% off`
+        : p.isBestSeller
+          ? 'Best Seller'
+          : ''
 
   return {
     id: p._id,
     slug: p.slug || toProductSlug(p.title),
-    category: p.category?.name || 'Agarbatti',
-    name: p.title || 'Devguru Fragrance',
-    sub: p.subtitle || p.madeIn || 'Devguru Handcrafted',
-    sticks: p.sticks || `${p.minOrderQuantity || 1} Pack`,
-    time: p.duration || 'Long Lasting',
-    type: p.fragrance || 'Natural',
-    scent: p.fragrance || p.category?.name || 'Pure Aroma',
+    category: p.category?.name || '',
+    name: p.title || '',
+    sub: p.subtitle || '',
+    sticks: p.sticks || '',
+    time: p.duration || '',
+    type: p.madeIn || '',
+    scent: p.fragrance || '',
     price,
     mrp,
     discount,
-    badge: discount > 0 ? `${discount}% off • Best Seller` : 'Best Seller',
+    badge,
     image: mainImg,
     hoverImage: hoverImg,
+    stock: Number(p.stock ?? 0),
     soldOut: Number(p.stock ?? 0) <= 0,
   }
 }
@@ -67,7 +69,17 @@ const formatPrice = (n) =>
 const HomeBestsellers = () => {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(Boolean(API_URL))
-  const [added, setAdded] = useState([])
+  const [cartQtyMap, setCartQtyMap] = useState(() => getCartQtyMap())
+
+  useEffect(() => {
+    const syncCartState = () => setCartQtyMap(getCartQtyMap())
+    window.addEventListener('devguru-store-updated', syncCartState)
+    window.addEventListener('storage', syncCartState)
+    return () => {
+      window.removeEventListener('devguru-store-updated', syncCartState)
+      window.removeEventListener('storage', syncCartState)
+    }
+  }, [])
 
   useEffect(() => {
     if (!API_URL) return undefined
@@ -93,37 +105,9 @@ const HomeBestsellers = () => {
     }
   }, [])
 
-  const handleAdd = (product) => {
-    const currentCart = readStoredCart()
-    const existing = currentCart.find((c) => c.id === product.id)
-    const nextCart = existing
-      ? currentCart.map((c) =>
-          c.id === product.id ? { ...c, qty: (Number(c.qty) || 1) + 1 } : c
-        )
-      : [
-          ...currentCart,
-          {
-            id: product.id,
-            slug: product.slug,
-            name: product.name,
-            fragrance: product.scent || product.category || 'Natural',
-            price: Number(product.price) || 0,
-            image: product.image || '',
-            qty: 1,
-          },
-        ]
-
-    try {
-      localStorage.setItem(CART_KEY, JSON.stringify(nextCart))
-      window.dispatchEvent(new Event('devguru-store-updated'))
-    } catch {
-      /* storage unavailable */
-    }
-
-    setAdded((prev) => (prev.includes(product.id) ? prev : [...prev, product.id]))
-    setTimeout(() => {
-      setAdded((prev) => prev.filter((x) => x !== product.id))
-    }, 1800)
+  const handleCartDelta = (product, delta) => {
+    updateProductCartQty({ product, delta, apiUrl: API_URL })
+    setCartQtyMap(getCartQtyMap())
   }
 
   return (
@@ -153,7 +137,11 @@ const HomeBestsellers = () => {
         ) : (
           <div className="homebestsellers__grid">
             {products.map((p) => {
-              const isAdded = added.includes(p.id)
+              const cartQty = cartQtyMap[p.id] || 0
+              const maxQty =
+                p.stock > 0
+                  ? Math.min(MAX_CART_ITEM_QTY, p.stock)
+                  : MAX_CART_ITEM_QTY
               const detailPath = p.slug ? `/product/${p.slug}` : '/product'
 
               return (
@@ -165,19 +153,23 @@ const HomeBestsellers = () => {
                 >
                   {/* Image */}
                   <Link to={detailPath} className="homebestsellers__media" aria-label={p.name}>
-                    <img
-                      src={p.image}
-                      alt={p.name}
-                      className="homebestsellers__img homebestsellers__img--main"
-                      loading="lazy"
-                    />
-                    <img
-                      src={p.hoverImage}
-                      alt=""
-                      aria-hidden="true"
-                      className="homebestsellers__img homebestsellers__img--hover"
-                      loading="lazy"
-                    />
+                    {p.image && (
+                      <img
+                        src={p.image}
+                        alt={p.name}
+                        className="homebestsellers__img homebestsellers__img--main"
+                        loading="lazy"
+                      />
+                    )}
+                    {p.hoverImage && (
+                      <img
+                        src={p.hoverImage}
+                        alt=""
+                        aria-hidden="true"
+                        className="homebestsellers__img homebestsellers__img--hover"
+                        loading="lazy"
+                      />
+                    )}
                     <span className="homebestsellers__shade" aria-hidden="true" />
 
                     {!p.soldOut && p.discount > 0 && (
@@ -193,33 +185,45 @@ const HomeBestsellers = () => {
 
                   {/* Body */}
                   <div className="homebestsellers__body">
-                    <span className="homebestsellers__category">{p.category}</span>
+                    {p.category && (
+                      <span className="homebestsellers__category">{p.category}</span>
+                    )}
 
                     <h3 className="homebestsellers__name" title={p.name}>
                       <Link to={detailPath} className="homebestsellers__name-link">
                         {p.name}
                       </Link>
                     </h3>
-                    <p className="homebestsellers__sub">{p.sub}</p>
+                    {p.sub && <p className="homebestsellers__sub">{p.sub}</p>}
 
-                    <ul className="homebestsellers__meta">
-                      <li>
-                        <FiPackage className="homebestsellers__meta-icon" />
-                        <span>{p.sticks}</span>
-                      </li>
-                      <li>
-                        <FiClock className="homebestsellers__meta-icon" />
-                        <span>{p.time}</span>
-                      </li>
-                      <li>
-                        <FiFeather className="homebestsellers__meta-icon" />
-                        <span>{p.type}</span>
-                      </li>
-                      <li>
-                        <FiDroplet className="homebestsellers__meta-icon" />
-                        <span>{p.scent}</span>
-                      </li>
-                    </ul>
+                    {(p.sticks || p.time || p.type || p.scent) && (
+                      <ul className="homebestsellers__meta">
+                        {p.sticks && (
+                          <li>
+                            <FiPackage className="homebestsellers__meta-icon" />
+                            <span>{p.sticks}</span>
+                          </li>
+                        )}
+                        {p.time && (
+                          <li>
+                            <FiClock className="homebestsellers__meta-icon" />
+                            <span>{p.time}</span>
+                          </li>
+                        )}
+                        {p.type && (
+                          <li>
+                            <FiFeather className="homebestsellers__meta-icon" />
+                            <span>{p.type}</span>
+                          </li>
+                        )}
+                        {p.scent && (
+                          <li>
+                            <FiDroplet className="homebestsellers__meta-icon" />
+                            <span>{p.scent}</span>
+                          </li>
+                        )}
+                      </ul>
+                    )}
 
                     <div className="homebestsellers__price-row">
                       <span className="homebestsellers__price">{formatPrice(p.price)}</span>
@@ -228,26 +232,51 @@ const HomeBestsellers = () => {
                       )}
                     </div>
 
-                    <span className="homebestsellers__badge">{p.badge}</span>
+                    {p.badge && <span className="homebestsellers__badge">{p.badge}</span>}
 
-                    <button
-                      type="button"
-                      className={`homebestsellers__btn ${isAdded ? 'homebestsellers__btn--added' : ''}`}
-                      disabled={p.soldOut}
-                      onClick={() => handleAdd(p)}
-                    >
-                      {p.soldOut ? (
-                        'Sold out'
-                      ) : isAdded ? (
-                        <>
-                          <FiCheck className="homebestsellers__btn-icon" /> Added
-                        </>
-                      ) : (
-                        <>
-                          <FiShoppingCart className="homebestsellers__btn-icon" /> Add to cart
-                        </>
-                      )}
-                    </button>
+                    {!p.soldOut && cartQty > 0 ? (
+                      <div
+                        className="homebestsellers__qty"
+                        role="group"
+                        aria-label={`${p.name} quantity in cart`}
+                      >
+                        <button
+                          type="button"
+                          className="homebestsellers__qty-btn"
+                          onClick={() => handleCartDelta(p, -1)}
+                          aria-label={`Decrease ${p.name} quantity`}
+                        >
+                          −
+                        </button>
+                        <span className="homebestsellers__qty-value" aria-live="polite">
+                          {cartQty}
+                        </span>
+                        <button
+                          type="button"
+                          className="homebestsellers__qty-btn"
+                          onClick={() => handleCartDelta(p, 1)}
+                          disabled={cartQty >= maxQty}
+                          aria-label={`Increase ${p.name} quantity`}
+                        >
+                          +
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="homebestsellers__btn"
+                        disabled={p.soldOut}
+                        onClick={() => handleCartDelta(p, 1)}
+                      >
+                        {p.soldOut ? (
+                          'Sold out'
+                        ) : (
+                          <>
+                            <FiShoppingCart className="homebestsellers__btn-icon" /> Add to cart
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 </article>
               )

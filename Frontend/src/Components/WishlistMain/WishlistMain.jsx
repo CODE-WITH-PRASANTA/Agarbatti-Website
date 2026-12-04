@@ -52,7 +52,7 @@ const WishlistMain = () => {
             id: item.id,
             slug: item.slug,
             name: item.name,
-            fragrance: item.fragrance || item.category || "Natural",
+            fragrance: item.fragrance || item.category || "",
             price: Number(item.price) || 0,
             image: item.image || "",
             qty: 1,

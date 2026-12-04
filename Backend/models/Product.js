@@ -76,7 +76,7 @@ const productSchema = new mongoose.Schema(
     madeIn: {
       type: String,
       trim: true,
-      default: "Bhubaneswar, Odisha",
+      default: "",
       maxlength: [100, "Made in cannot exceed 100 characters"],
     },
     howToUse: {

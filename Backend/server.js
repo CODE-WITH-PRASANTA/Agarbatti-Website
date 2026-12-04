@@ -7,15 +7,18 @@ const path = require("path");
 
 const categoryRoutes = require("./routes/categoryRoutes");
 const productRoutes = require("./routes/productRoutes");
+const productReviewRoutes = require("./routes/productReviewRoutes");
 const couponRoutes = require("./routes/couponRoutes");
 const enquiryRoutes = require("./routes/enquiryRoutes");
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const orderRoutes = require("./routes/orderRoutes");
 const addressRoutes = require("./routes/addressRoutes");
+const cartRoutes = require("./routes/cartRoutes");
 const blogRoutes = require("./routes/blogRoutes");
 const testimonialRoutes = require("./routes/testimonialRoutes");
 const User = require("./models/User");
+const ProductReview = require("./models/ProductReview");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -37,12 +40,14 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.use("/api/categories", categoryRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/product-reviews", productReviewRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/enquiries", enquiryRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/addresses", addressRoutes);
+app.use("/api/cart", cartRoutes);
 app.use("/api/blogs", blogRoutes);
 app.use("/api/testimonials", testimonialRoutes);
 
@@ -53,6 +58,7 @@ const startServer = async () => {
     }
     await mongoose.connect(MONGO_URI);
     await User.syncIndexes();
+    await ProductReview.syncIndexes();
     console.log("MongoDB connected");
 
     app.listen(PORT, () => {

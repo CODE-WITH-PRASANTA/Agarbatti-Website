@@ -18,6 +18,7 @@ import {
   FiEdit3,
   FiFileText,
   FiMessageSquare,
+  FiStar,
 } from "react-icons/fi";
 
 import logo from "../../assets/Devguru.png";
@@ -48,6 +49,11 @@ const menuItems = [
         text: "Category",
         path: "/products/category",
         icon: <FiTag size={16} />,
+      },
+      {
+        text: "Product Reviews",
+        path: "/products/reviews",
+        icon: <FiStar size={16} />,
       },
     ],
   },

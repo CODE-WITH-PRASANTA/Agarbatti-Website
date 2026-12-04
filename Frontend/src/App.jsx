@@ -26,6 +26,7 @@ import PageLoader from "./Components/PageLoader/PageLoader.jsx";
 import Products from "./Pages/Products/Products.jsx";
 import ProductDetails from "./Pages/ProductDetails/ProductDetails.jsx";
 import BlogDetails from "./Pages/BlogDetails/BlogDetails.jsx";
+import OrderDetails from "./Pages/OrderDetails/OrderDetails.jsx";
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 const ACCOUNT_KEY = "devguruAccountUser";
@@ -106,6 +107,7 @@ const App = () => {
         <Route path="/product" element={<Products/>} />
         <Route path="/product/:slug" element={<ProductDetails/>} />
         <Route path="/blog/:slug" element={<BlogDetails/>} />
+        <Route path="/orders/:id" element={<OrderDetails/>} />
 
         <Route
           path="/privacy-policy"

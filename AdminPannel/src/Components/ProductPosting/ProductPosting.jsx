@@ -92,7 +92,7 @@ const initialForm = {
   fragrance: '',
   sticks: '',
   duration: '',
-  madeIn: 'Bhubaneswar, Odisha',
+  madeIn: '',
   howToUse: '',
   shippingPolicy: '',
   refundPolicy: '',
@@ -638,7 +638,7 @@ const ProductPosting = ({ onSubmit, onBack }) => {
       fragrance: product.fragrance || '',
       sticks: product.sticks || '',
       duration: product.duration || '',
-      madeIn: product.madeIn || 'Bhubaneswar, Odisha',
+      madeIn: product.madeIn || '',
       howToUse: product.howToUse || '',
       shippingPolicy: product.shippingPolicy || '',
       refundPolicy: product.refundPolicy || '',
@@ -895,7 +895,7 @@ const ProductPosting = ({ onSubmit, onBack }) => {
     formData.append('fragrance', form.fragrance.trim())
     formData.append('sticks', form.sticks.trim())
     formData.append('duration', form.duration.trim())
-    formData.append('madeIn', form.madeIn.trim() || 'Bhubaneswar, Odisha')
+    formData.append('madeIn', form.madeIn.trim())
     formData.append('howToUse', form.howToUse.trim())
     formData.append('shippingPolicy', form.shippingPolicy)
     formData.append('refundPolicy', form.refundPolicy)

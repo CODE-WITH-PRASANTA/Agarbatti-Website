@@ -1,0 +1,124 @@
+.AccountSidebar {
+  background: #ffffff;
+  border: 1px solid #e6d4f2;
+  border-radius: 24px;
+  box-shadow: 0 14px 34px rgba(58, 13, 85, 0.1);
+  overflow: hidden;
+}
+
+.AccountSidebar__profileCard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #3a0d55, #5b1a7a);
+  border-bottom: 3px solid #e8b33c;
+}
+
+.AccountSidebar__avatar {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #f8e08e;
+  color: #3a0d55;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.7rem;
+  font-weight: 700;
+}
+
+.AccountSidebar__avatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.AccountSidebar__profileText {
+  min-width: 0;
+}
+
+.AccountSidebar__profileName {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.AccountSidebar__profileEmail {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.AccountSidebar__nav {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+}
+
+.AccountSidebar__navBtn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #5b1a7a;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.AccountSidebar__navBtn:hover {
+  background: #efe3f8;
+}
+
+.AccountSidebar__navBtn--active {
+  background: #efe3f8;
+  box-shadow: inset 3px 0 0 #e8b33c;
+}
+
+.AccountSidebar__navBtn--logout {
+  color: #d6336c;
+}
+
+.AccountSidebar__navBtn--logout:hover {
+  background: #fde3e8;
+}
+
+.AccountSidebar__navBtn:focus-visible {
+  outline: 3px solid #e8b33c;
+  outline-offset: 2px;
+}
+
+@media (max-width: 960px) {
+  .AccountSidebar__nav {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .AccountSidebar__navBtn--logout {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 575px) {
+  .AccountSidebar__nav {
+    grid-template-columns: 1fr;
+  }
+}

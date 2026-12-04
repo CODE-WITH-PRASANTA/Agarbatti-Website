@@ -20,6 +20,39 @@ const resolveImageSrc = (img) => {
   return ''
 }
 
+const normalizeHubs = (list) => {
+  if (!Array.isArray(list)) return []
+  return list
+    .map((h) => {
+      if (typeof h === 'string') {
+        const location = h.trim()
+        return location ? { location, date: '' } : null
+      }
+      if (h && typeof h === 'object') {
+        const location = String(h.location || h.hub || h.name || '').trim()
+        const date = String(h.date || '').trim()
+        return location ? { location, date } : null
+      }
+      return null
+    })
+    .filter(Boolean)
+}
+
+const formatHubDate = (dateStr) => {
+  if (!dateStr) return ''
+  const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (m) return `${m[3]}/${m[2]}/${m[1].slice(2)}`
+  return dateStr
+}
+
+const formatHubText = (h) => {
+  if (!h) return ''
+  if (typeof h === 'string') return h
+  const loc = String(h.location || '').trim()
+  const d = formatHubDate(h.date)
+  return d ? `${loc} · ${d}` : loc
+}
+
 const mapApiOrder = (o) => {
   const addr = o.shippingAddress || {}
   const parts = [addr.line, addr.city, addr.state].filter(Boolean)
@@ -57,6 +90,14 @@ const mapApiOrder = (o) => {
     paymentStatus: o.paymentStatus || 'Pending',
     razorpayOrderId: o.razorpayOrderId || '',
     razorpayPaymentId: o.razorpayPaymentId || '',
+    shippedDate: o.shippedDate || '',
+    expectedDeliveryDate: o.expectedDeliveryDate || '',
+    currentCourierHub: o.currentCourierHub || '',
+    postalId: o.postalId || '',
+    nearestHubs: normalizeHubs(o.nearestHubs),
+    deliveryDate: o.deliveryDate || '',
+    agentNo: o.agentNo || '',
+    agentNumber: o.agentNumber || '',
     status: o.status || 'Pending',
     notes: o.notes || '',
   }
@@ -210,9 +251,8 @@ const ManageOrderLotus = () => (
 /* ------------------------------------------------------------------ */
 /*  Options                                                            */
 /* ------------------------------------------------------------------ */
-const STATUSES = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']
+const STATUSES = ['Pending', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled']
 const PAYMENTS = ['Razorpay', 'UPI', 'Card', 'COD']
-const PAYMENT_STATUSES = ['Paid', 'Pending', 'Failed']
 
 const STATUS_OPTIONS = [
   { value: 'All Status', label: 'All Status' },
@@ -243,7 +283,12 @@ const PAGE_SIZE_OPTIONS = [
   { value: 10, label: '10 / page' },
   { value: 20, label: '20 / page' },
 ]
-const STATUS_STEP = { Pending: 0, Processing: 1, Shipped: 1, Delivered: 2 }
+const STATUS_STEP = {
+  Pending: 0,
+  Shipped: 1,
+  'Out for Delivery': 2,
+  Delivered: 3,
+}
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -272,7 +317,7 @@ const orderCode = (o) =>
     : `#${String(o?.id || '').slice(-6).toUpperCase()}`
 
 const itemCount = (o) => (o.items || []).reduce((s, i) => s + (Number(i.qty) || 1), 0)
-const slug = (s) => String(s || '').toLowerCase()
+const slug = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, '-')
 const initials = (name) =>
   String(name || 'C')
     .trim()
@@ -282,17 +327,6 @@ const initials = (name) =>
     .join('')
     .toUpperCase()
 const tone = (name) => [...String(name || '')].reduce((s, c) => s + c.charCodeAt(0), 0) % 6
-
-const sanitizeHtml = (html) => {
-  const doc = new DOMParser().parseFromString(html || '', 'text/html')
-  doc.querySelectorAll('script, style, iframe, object, embed, link, meta').forEach((n) => n.remove())
-  doc.body.querySelectorAll('*').forEach((el) => {
-    Array.from(el.attributes).forEach((attr) => {
-      if (attr.name.startsWith('on') || /javascript:/i.test(attr.value)) el.removeAttribute(attr.name)
-    })
-  })
-  return doc.body.innerHTML
-}
 
 const pageList = (current, total) => {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
@@ -330,6 +364,14 @@ const downloadCsv = (list) => {
     'Payment Status',
     'Razorpay Payment ID',
     'Status',
+    'Shipped Date',
+    'Expected Delivery',
+    'Current Courier Hub',
+    'Delivery Tracking ID',
+    'Nearest Hubs',
+    'Delivery Date',
+    'Agent No',
+    'Agent Number',
     'Order Date',
     'Order Time',
   ]
@@ -346,6 +388,14 @@ const downloadCsv = (list) => {
     o.paymentStatus,
     o.razorpayPaymentId || '-',
     o.status,
+    o.shippedDate || '-',
+    o.expectedDeliveryDate || '-',
+    o.currentCourierHub || '-',
+    o.postalId || '-',
+    (o.nearestHubs || []).map(formatHubText).join(' -> ') || '-',
+    o.deliveryDate || '-',
+    o.agentNo || '-',
+    o.agentNumber || '-',
     formatDate(o.ts),
     formatTime(o.ts),
   ])
@@ -409,88 +459,6 @@ const ManageOrderDropdown = ({ value, options, onChange, className = '', ariaLab
           ))}
         </ul>
       )}
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/*  Rich text editor (order notes)                                     */
-/* ------------------------------------------------------------------ */
-const EDITOR_TOOLS = [
-  { cmd: 'bold', label: <b>B</b>, title: 'Bold' },
-  { cmd: 'italic', label: <i>I</i>, title: 'Italic' },
-  { cmd: 'underline', label: <u>U</u>, title: 'Underline' },
-  { sep: true },
-  { cmd: 'insertUnorderedList', label: '• List', title: 'Bullet list' },
-  { cmd: 'insertOrderedList', label: '1. List', title: 'Numbered list' },
-  { sep: true },
-  { cmd: 'justifyLeft', label: 'Left', title: 'Align left' },
-  { cmd: 'justifyCenter', label: 'Center', title: 'Align center' },
-  { sep: true },
-  { cmd: 'undo', label: 'Undo', title: 'Undo' },
-  { cmd: 'redo', label: 'Redo', title: 'Redo' },
-  { cmd: 'removeFormat', label: 'Clear', title: 'Clear formatting' },
-]
-
-const ManageOrderEditor = ({ value, onChange }) => {
-  const ref = useRef(null)
-
-  useEffect(() => {
-    if (ref.current) ref.current.innerHTML = sanitizeHtml(value)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const sync = () => {
-    if (!ref.current) return
-    const empty = !ref.current.textContent.trim() && !ref.current.querySelector('li')
-    onChange(empty ? '' : ref.current.innerHTML)
-  }
-
-  const run = (cmd) => {
-    ref.current.focus()
-    document.execCommand(cmd, false, null)
-    sync()
-  }
-
-  const onPaste = (e) => {
-    e.preventDefault()
-    document.execCommand('insertText', false, e.clipboardData.getData('text/plain'))
-  }
-
-  return (
-    <div className="ManageOrder-editor">
-      <div className="ManageOrder-editorToolbar" role="toolbar" aria-label="Text formatting">
-        {EDITOR_TOOLS.map((t, i) =>
-          t.sep ? (
-            <span key={`sep-${i}`} className="ManageOrder-editorSep" />
-          ) : (
-            <button
-              key={t.cmd}
-              type="button"
-              className="ManageOrder-editorBtn"
-              title={t.title}
-              aria-label={t.title}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => run(t.cmd)}
-            >
-              {t.label}
-            </button>
-          )
-        )}
-      </div>
-      <div
-        ref={ref}
-        className="ManageOrder-editorBody"
-        contentEditable
-        suppressContentEditableWarning
-        role="textbox"
-        aria-multiline="true"
-        aria-label="Order notes"
-        data-placeholder="Add delivery instructions or internal notes..."
-        onInput={sync}
-        onBlur={sync}
-        onPaste={onPaste}
-      />
     </div>
   )
 }
@@ -601,15 +569,36 @@ const ManageOrderPayment = ({ method, paymentStatus }) => (
 /*  View modal                                                         */
 /* ------------------------------------------------------------------ */
 const TIMELINE = [
-  { label: 'Order placed', sub: 'We received the order' },
-  { label: 'Processing', sub: 'Packing / shipping the items' },
-  { label: 'Delivered', sub: 'Handed to the customer' },
+  { key: 'Pending', label: 'Order Placed', sub: 'We received the order' },
+  { key: 'Shipped', label: 'Shipped', sub: 'Dispatched via post' },
+  { key: 'Out for Delivery', label: 'Out for Delivery', sub: 'With delivery agent' },
+  { key: 'Delivered', label: 'Delivered', sub: 'Handed to customer' },
 ]
+
+const formatShortDate = (dateStr) => {
+  if (!dateStr) return ''
+  if (dateStr === 'Today' || dateStr === 'Tomorrow') return dateStr
+  const d = new Date(`${dateStr}T00:00:00`)
+  if (Number.isNaN(d.getTime())) return dateStr
+  return formatDate(d.getTime())
+}
 
 const ManageOrderView = ({ order, onClose, onEdit }) => {
   const step = STATUS_STEP[order.status] ?? 0
   const cancelled = order.status === 'Cancelled'
-  const notesHtml = sanitizeHtml(order.notes)
+  const hasTracking = Boolean(
+    !cancelled &&
+      (order.shippedDate ||
+        order.expectedDeliveryDate ||
+        order.currentCourierHub ||
+        order.postalId ||
+        (order.nearestHubs && order.nearestHubs.length > 0) ||
+        order.deliveryDate ||
+        order.agentNo ||
+        order.agentNumber ||
+        order.status === 'Shipped' ||
+        order.status === 'Out for Delivery')
+  )
 
   return (
     <ManageOrderModal
@@ -642,14 +631,68 @@ const ManageOrderView = ({ order, onClose, onEdit }) => {
           </div>
         ) : (
           <ol className="ManageOrder-timeline">
-            {TIMELINE.map((t, i) => (
-              <li key={t.label} className={`ManageOrder-timelineStep ${i <= step ? 'is-done' : ''} ${i === step ? 'is-current' : ''}`}>
-                <span className="ManageOrder-timelineDot">{i <= step ? <ManageOrderIcon name="check" size={14} /> : null}</span>
-                <strong>{t.label}</strong>
-                <small>{i === 0 ? formatDate(order.ts) : t.sub}</small>
-              </li>
-            ))}
+            {TIMELINE.map((t, i) => {
+              let subText = t.sub
+              if (i === 0) subText = formatDate(order.ts)
+              if (t.key === 'Shipped' && order.shippedDate) subText = formatShortDate(order.shippedDate)
+              if (t.key === 'Out for Delivery' && order.agentNo) subText = `Agent ${order.agentNo}`
+              return (
+                <li key={t.label} className={`ManageOrder-timelineStep ${i <= step ? 'is-done' : ''} ${i === step ? 'is-current' : ''}`}>
+                  <span className="ManageOrder-timelineDot">{i <= step ? <ManageOrderIcon name="check" size={14} /> : null}</span>
+                  <strong>{t.label}</strong>
+                  <small>{subText}</small>
+                </li>
+              )
+            })}
           </ol>
+        )}
+
+        {hasTracking && (
+          <section className="ManageOrder-panel ManageOrder-trackingPanel">
+            <h4 className="ManageOrder-panelTitle">Shipment &amp; Delivery Tracking</h4>
+            <div className="ManageOrder-trackingMeta">
+              <div>
+                <span>Shipped Date</span>
+                <strong>{order.shippedDate ? formatShortDate(order.shippedDate) : '—'}</strong>
+              </div>
+              <div>
+                <span>Expected Delivery</span>
+                <strong>{order.expectedDeliveryDate ? formatShortDate(order.expectedDeliveryDate) : '—'}</strong>
+              </div>
+              <div>
+                <span>Current Courier Hub</span>
+                <strong>{order.currentCourierHub || '—'}</strong>
+              </div>
+              <div>
+                <span>Delivery Tracking ID</span>
+                <strong className="ManageOrder-mono">{order.postalId || '—'}</strong>
+              </div>
+              <div>
+                <span>Delivery Date</span>
+                <strong>{order.deliveryDate ? formatShortDate(order.deliveryDate) : '—'}</strong>
+              </div>
+              <div>
+                <span>Agent No.</span>
+                <strong>{order.agentNo || '—'}</strong>
+              </div>
+              <div>
+                <span>Agent Mobile</span>
+                <strong>{order.agentNumber || '—'}</strong>
+              </div>
+            </div>
+            {order.nearestHubs && order.nearestHubs.length > 0 && (
+              <div className="ManageOrder-hubView">
+                <span>Nearest Hubs Route</span>
+                <div className="ManageOrder-hubChips">
+                  {order.nearestHubs.map((hub, idx) => (
+                    <span key={`${formatHubText(hub)}-${idx}`} className="ManageOrder-hubChip is-readonly">
+                      <b>{idx + 1}.</b> {formatHubText(hub)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
         )}
 
         <div className="ManageOrder-detailCols">
@@ -730,15 +773,6 @@ const ManageOrderView = ({ order, onClose, onEdit }) => {
             ))}
           </ul>
         </section>
-
-        <section className="ManageOrder-panel">
-          <h4 className="ManageOrder-panelTitle">Order notes</h4>
-          {notesHtml ? (
-            <div className="ManageOrder-richText" dangerouslySetInnerHTML={{ __html: notesHtml }} />
-          ) : (
-            <p className="ManageOrder-muted">No notes added for this order.</p>
-          )}
-        </section>
       </div>
     </ManageOrderModal>
   )
@@ -748,35 +782,88 @@ const ManageOrderView = ({ order, onClose, onEdit }) => {
 /*  Edit modal                                                         */
 /* ------------------------------------------------------------------ */
 const ManageOrderEdit = ({ order, onSave, onClose, saving }) => {
+  const todayIso = () => new Date().toISOString().slice(0, 10)
   const [form, setForm] = useState({
-    name: order.customer.name,
-    amount: String(order.amount),
     status: order.status,
-    pay: order.pay,
-    paymentStatus: order.paymentStatus || 'Pending',
-    notes: order.notes || '',
+    shippedDate: order.shippedDate || '',
+    expectedDeliveryDate: order.expectedDeliveryDate || '',
+    currentCourierHub: order.currentCourierHub || '',
+    postalId: order.postalId || '',
+    nearestHubs: normalizeHubs(order.nearestHubs),
+    deliveryDate: order.deliveryDate || '',
+    agentNo: order.agentNo || '',
+    agentNumber: order.agentNumber || '',
   })
+  const [hubInput, setHubInput] = useState('')
+  const [hubDateInput, setHubDateInput] = useState(todayIso)
   const [errors, setErrors] = useState({})
 
   const set = (key, val) => {
-    setForm((f) => ({ ...f, [key]: val }))
+    setForm((f) => {
+      const next = { ...f, [key]: val }
+      if (key === 'status' && val === 'Shipped' && !f.shippedDate) {
+        next.shippedDate = todayIso()
+      }
+      if (key === 'status' && val === 'Out for Delivery' && !f.deliveryDate) {
+        next.deliveryDate = 'Today'
+      }
+      return next
+    })
     setErrors((e) => ({ ...e, [key]: undefined }))
   }
 
+  const addHub = () => {
+    const cleanLoc = hubInput.trim()
+    if (!cleanLoc) return
+    const entry = { location: cleanLoc, date: hubDateInput.trim() }
+    setForm((f) => ({
+      ...f,
+      nearestHubs: [...f.nearestHubs, entry],
+      currentCourierHub: f.currentCourierHub || cleanLoc,
+    }))
+    setHubInput('')
+    setErrors((e) => ({ ...e, nearestHubs: undefined }))
+  }
+
+  const removeHub = (idx) => {
+    setForm((f) => ({
+      ...f,
+      nearestHubs: f.nearestHubs.filter((_, i) => i !== idx),
+    }))
+  }
+
+  const showShipSection = form.status === 'Shipped'
+  const showAgentSection = form.status === 'Out for Delivery'
+
   const submit = (e) => {
     e.preventDefault()
+    const pendingLoc = hubInput.trim()
+    const finalHubs = pendingLoc
+      ? [...form.nearestHubs, { location: pendingLoc, date: hubDateInput.trim() }]
+      : form.nearestHubs
+
     const er = {}
-    if (!form.name.trim()) er.name = 'Enter the customer name.'
-    if (!form.amount || Number(form.amount) <= 0) er.amount = 'Enter an amount above 0.'
+    if (form.status === 'Shipped') {
+      if (!form.shippedDate.trim()) er.shippedDate = 'Select shipped date.'
+      if (!form.postalId.trim()) er.postalId = 'Enter delivery tracking ID.'
+    }
+    if (form.status === 'Out for Delivery') {
+      if (!form.agentNo.trim()) er.agentNo = 'Enter agent no.'
+      if (!form.agentNumber.trim()) er.agentNumber = 'Enter agent mobile number.'
+    }
     setErrors(er)
     if (Object.keys(er).length) return
+
     onSave(order.id, {
-      customerName: form.name.trim(),
-      totalAmount: Number(form.amount),
       status: form.status,
-      paymentMethod: form.pay,
-      paymentStatus: form.paymentStatus,
-      notes: sanitizeHtml(form.notes),
+      shippedDate: form.shippedDate.trim(),
+      expectedDeliveryDate: form.expectedDeliveryDate.trim(),
+      currentCourierHub: form.currentCourierHub.trim(),
+      postalId: form.postalId.trim(),
+      nearestHubs: finalHubs,
+      deliveryDate: form.deliveryDate.trim(),
+      agentNo: form.agentNo.trim(),
+      agentNumber: form.agentNumber.trim(),
     })
   }
 
@@ -816,57 +903,192 @@ const ManageOrderEdit = ({ order, onSave, onClose, saving }) => {
           </div>
         </div>
 
-        <div className="ManageOrder-field">
-          <label className="ManageOrder-label" htmlFor="ManageOrder-name">Customer name</label>
-          <input
-            id="ManageOrder-name"
-            className={`ManageOrder-input ${errors.name ? 'is-invalid' : ''}`}
-            value={form.name}
-            onChange={(e) => set('name', e.target.value)}
-            maxLength={50}
-          />
-          {errors.name && <p className="ManageOrder-error">{errors.name}</p>}
+        <div className="ManageOrder-readonlySummary is-full" aria-label="Order details">
+          <div>
+            <span>Customer</span>
+            <strong>{order.customer.name}</strong>
+          </div>
+          <div>
+            <span>Amount</span>
+            <strong>{formatPrice(order.amount)}</strong>
+          </div>
+          <div>
+            <span>Payment Method</span>
+            <strong>{order.pay}</strong>
+          </div>
+          <div>
+            <span>Payment Status</span>
+            <span className={`ManageOrder-payBadge is-${slug(order.paymentStatus)}`}>{order.paymentStatus}</span>
+          </div>
         </div>
 
-        <div className="ManageOrder-field">
-          <label className="ManageOrder-label" htmlFor="ManageOrder-amount">Amount (₹)</label>
-          <input
-            id="ManageOrder-amount"
-            type="number"
-            min="0"
-            className={`ManageOrder-input ${errors.amount ? 'is-invalid' : ''}`}
-            value={form.amount}
-            onChange={(e) => set('amount', e.target.value)}
-          />
-          {errors.amount && <p className="ManageOrder-error">{errors.amount}</p>}
-        </div>
+        {showShipSection && (
+          <div className="ManageOrder-trackingBox is-shipped is-full">
+            <div className="ManageOrder-trackingHead">
+              <div>
+                <span className="ManageOrder-trackingBadge is-shipped">Shipment Dispatch</span>
+                <h4 className="ManageOrder-trackingTitle">Courier Hub &amp; Tracking Details</h4>
+              </div>
+              <small className="ManageOrder-trackingHint">Visible to customer on order page</small>
+            </div>
+            <div className="ManageOrder-trackingGrid">
+              <div className="ManageOrder-field">
+                <label className="ManageOrder-label" htmlFor="ManageOrder-currentHub">Current Courier Hub</label>
+                <input
+                  id="ManageOrder-currentHub"
+                  className="ManageOrder-input"
+                  value={form.currentCourierHub}
+                  onChange={(e) => set('currentCourierHub', e.target.value)}
+                  placeholder="e.g. Bhubaneswar Central Hub"
+                />
+              </div>
 
-        <div className="ManageOrder-field">
-          <label className="ManageOrder-label">Payment method</label>
-          <ManageOrderDropdown
-            className="is-form"
-            value={form.pay}
-            onChange={(v) => set('pay', v)}
-            options={PAYMENT_OPTIONS.slice(1)}
-            ariaLabel="Payment method"
-          />
-        </div>
+              <div className="ManageOrder-field">
+                <label className="ManageOrder-label" htmlFor="ManageOrder-postalId">Delivery Tracking ID</label>
+                <input
+                  id="ManageOrder-postalId"
+                  className={`ManageOrder-input ${errors.postalId ? 'is-invalid' : ''}`}
+                  value={form.postalId}
+                  onChange={(e) => set('postalId', e.target.value)}
+                  placeholder="e.g. IND-TRK-892410"
+                />
+                {errors.postalId && <p className="ManageOrder-error">{errors.postalId}</p>}
+              </div>
 
-        <div className="ManageOrder-field">
-          <label className="ManageOrder-label">Payment status</label>
-          <ManageOrderDropdown
-            className="is-form"
-            value={form.paymentStatus}
-            onChange={(v) => set('paymentStatus', v)}
-            options={PAYMENT_STATUSES.map((ps) => ({ value: ps, label: ps }))}
-            ariaLabel="Payment status"
-          />
-        </div>
+              <div className="ManageOrder-field">
+                <label className="ManageOrder-label" htmlFor="ManageOrder-shippedDate">Shipped Date</label>
+                <input
+                  id="ManageOrder-shippedDate"
+                  type="date"
+                  className={`ManageOrder-input ${errors.shippedDate ? 'is-invalid' : ''}`}
+                  value={form.shippedDate}
+                  onChange={(e) => set('shippedDate', e.target.value)}
+                />
+                {errors.shippedDate && <p className="ManageOrder-error">{errors.shippedDate}</p>}
+              </div>
 
-        <div className="ManageOrder-field is-full">
-          <label className="ManageOrder-label">Order notes</label>
-          <ManageOrderEditor value={form.notes} onChange={(html) => set('notes', html)} />
-        </div>
+              <div className="ManageOrder-field">
+                <label className="ManageOrder-label" htmlFor="ManageOrder-expectedDate">Expected Delivery Date</label>
+                <input
+                  id="ManageOrder-expectedDate"
+                  type="date"
+                  className="ManageOrder-input"
+                  value={form.expectedDeliveryDate}
+                  onChange={(e) => set('expectedDeliveryDate', e.target.value)}
+                />
+              </div>
+
+              <div className="ManageOrder-field is-full">
+                <label className="ManageOrder-label" htmlFor="ManageOrder-hubInput">Nearest Hubs Route (Location &amp; Date)</label>
+                <div className="ManageOrder-hubRow">
+                  <input
+                    id="ManageOrder-hubInput"
+                    className="ManageOrder-input"
+                    value={hubInput}
+                    onChange={(e) => setHubInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        addHub()
+                      }
+                    }}
+                    placeholder="Location (e.g. BBSR, Katak)"
+                  />
+                  <input
+                    type="date"
+                    className="ManageOrder-input ManageOrder-hubDateInput"
+                    value={hubDateInput}
+                    onChange={(e) => setHubDateInput(e.target.value)}
+                    aria-label="Hub arrival date"
+                  />
+                  <button type="button" className="ManageOrder-btn is-purple" onClick={addHub}>
+                    + Add Hub
+                  </button>
+                </div>
+                {form.nearestHubs.length > 0 && (
+                  <div className="ManageOrder-hubChips">
+                    {form.nearestHubs.map((hub, idx) => (
+                      <span key={`${formatHubText(hub)}-${idx}`} className="ManageOrder-hubChip">
+                        <b>{idx + 1}.</b> {formatHubText(hub)}
+                        <button
+                          type="button"
+                          aria-label={`Remove hub ${hub.location}`}
+                          onClick={() => removeHub(idx)}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showAgentSection && (
+          <div className="ManageOrder-trackingBox is-agent is-full">
+            <div className="ManageOrder-trackingHead">
+              <div>
+                <span className="ManageOrder-trackingBadge is-agent">Out for Delivery</span>
+                <h4 className="ManageOrder-trackingTitle">Delivery Date &amp; Agent Details</h4>
+              </div>
+              <small className="ManageOrder-trackingHint">Shared live with customer</small>
+            </div>
+            <div className="ManageOrder-trackingGrid">
+              <div className="ManageOrder-field is-full">
+                <label className="ManageOrder-label" htmlFor="ManageOrder-deliveryDate">Date of Delivery</label>
+                <div className="ManageOrder-dateQuickRow">
+                  {['Today', 'Tomorrow'].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={`ManageOrder-datePill ${form.deliveryDate === preset ? 'is-on' : ''}`}
+                      onClick={() => set('deliveryDate', preset)}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                  <input
+                    id="ManageOrder-deliveryDate"
+                    type="date"
+                    className="ManageOrder-input ManageOrder-dateCustom"
+                    value={form.deliveryDate && !['Today', 'Tomorrow'].includes(form.deliveryDate) ? form.deliveryDate : ''}
+                    onChange={(e) => set('deliveryDate', e.target.value)}
+                    aria-label="Custom delivery date"
+                  />
+                </div>
+              </div>
+
+              <div className="ManageOrder-field">
+                <label className="ManageOrder-label" htmlFor="ManageOrder-agentNo">Agent No.</label>
+                <input
+                  id="ManageOrder-agentNo"
+                  className={`ManageOrder-input ${errors.agentNo ? 'is-invalid' : ''}`}
+                  value={form.agentNo}
+                  onChange={(e) => set('agentNo', e.target.value)}
+                  placeholder="e.g. AGT-104"
+                />
+                {errors.agentNo && <p className="ManageOrder-error">{errors.agentNo}</p>}
+              </div>
+
+              <div className="ManageOrder-field">
+                <label className="ManageOrder-label" htmlFor="ManageOrder-agentNumber">Agent Mobile Number</label>
+                <input
+                  id="ManageOrder-agentNumber"
+                  type="tel"
+                  maxLength={15}
+                  className={`ManageOrder-input ${errors.agentNumber ? 'is-invalid' : ''}`}
+                  value={form.agentNumber}
+                  onChange={(e) => set('agentNumber', e.target.value.replace(/[^\d+\-\s]/g, ''))}
+                  placeholder="e.g. 9876543210"
+                />
+                {errors.agentNumber && <p className="ManageOrder-error">{errors.agentNumber}</p>}
+              </div>
+            </div>
+          </div>
+        )}
+
       </form>
     </ManageOrderModal>
   )
@@ -995,7 +1217,7 @@ const ManageOrder = () => {
     return {
       total: inRange.length,
       delivered: count('Delivered'),
-      processing: count('Processing') + count('Shipped'),
+      shipped: count('Shipped') + count('Out for Delivery'),
       pending: count('Pending'),
     }
   }, [inRange])
@@ -1011,7 +1233,7 @@ const ManageOrder = () => {
       if (time === 'yesterday' && !(o.ts >= todayStart - DAY && o.ts < todayStart)) return false
       if ((time === '7' || time === '30') && o.ts < nowTs - Number(time) * DAY) return false
       if (q) {
-        const hay = `${orderCode(o)} ${o.customer.name} ${o.customer.email} ${o.customer.phone} ${o.razorpayPaymentId} ${o.items.map((i) => i.name).join(' ')}`.toLowerCase()
+        const hay = `${orderCode(o)} ${o.customer.name} ${o.customer.email} ${o.customer.phone} ${o.razorpayPaymentId} ${o.postalId} ${o.currentCourierHub} ${(o.nearestHubs || []).map(formatHubText).join(' ')} ${o.agentNo} ${o.items.map((i) => i.name).join(' ')}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
@@ -1152,7 +1374,7 @@ const ManageOrder = () => {
   const STAT_CARDS = [
     { key: 'total', label: 'Total Orders', value: stats.total, icon: 'cart', filter: 'All Status' },
     { key: 'delivered', label: 'Delivered', value: stats.delivered, icon: 'checkCircle', filter: 'Delivered' },
-    { key: 'processing', label: 'Processing', value: stats.processing, icon: 'clock', filter: 'Processing' },
+    { key: 'shipped', label: 'Shipped', value: stats.shipped, icon: 'clock', filter: 'Shipped' },
     { key: 'pending', label: 'Pending', value: stats.pending, icon: 'hourglass', filter: 'Pending' },
   ]
 
@@ -1274,8 +1496,8 @@ const ManageOrder = () => {
             <button type="button" className="ManageOrder-btn is-ghost is-sm" disabled={saving} onClick={() => bulkStatus('Delivered')}>
               Mark delivered
             </button>
-            <button type="button" className="ManageOrder-btn is-ghost is-sm" disabled={saving} onClick={() => bulkStatus('Processing')}>
-              Mark processing
+            <button type="button" className="ManageOrder-btn is-ghost is-sm" disabled={saving} onClick={() => bulkStatus('Shipped')}>
+              Mark shipped
             </button>
             <button type="button" className="ManageOrder-btn is-ghost is-sm" disabled={saving} onClick={() => bulkStatus('Pending')}>
               Mark pending

@@ -22,34 +22,28 @@ import {
   FiUser,
   FiRefreshCw,
 } from 'react-icons/fi'
+import { loadRazorpayScript, formatPaymentMethod } from '../../utils/razorpay.js'
+import {
+  CART_STORAGE_KEY,
+  WISHLIST_STORAGE_KEY,
+  ACCOUNT_STORAGE_KEY,
+  readStoredList,
+  writeStoredList,
+  syncCartToServer,
+  clearCartEverywhere,
+} from '../../utils/cart.js'
 import './CartMain.css'
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
-const STORAGE_KEY = 'devguru_cart'
-const WISHLIST_KEY = 'devguru_wishlist'
-const ACCOUNT_KEY = 'devguruAccountUser'
+const STORAGE_KEY = CART_STORAGE_KEY
+const WISHLIST_KEY = WISHLIST_STORAGE_KEY
+const ACCOUNT_KEY = ACCOUNT_STORAGE_KEY
 const MAX_QTY = 20
 const FREE_SHIPPING_ABOVE = 499
 const SHIPPING_FEE = 40
 
-const readList = (key) => {
-  try {
-    const raw = localStorage.getItem(key)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
-const writeList = (key, list) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(list))
-    window.dispatchEvent(new Event('devguru-store-updated'))
-  } catch {
-    /* storage not available */
-  }
-}
+const readList = readStoredList
+const writeList = writeStoredList
 
 const readAccount = () => {
   try {
@@ -81,27 +75,6 @@ const pickDefaultAddressId = (list) => {
   if (!Array.isArray(list) || list.length === 0) return ''
   const def = list.find((a) => a.isDefault) || list[0]
   return def?._id || ''
-}
-
-const loadRazorpayScript = () => {
-  if (typeof window !== 'undefined' && window.Razorpay) {
-    return Promise.resolve(true)
-  }
-  return new Promise((resolve) => {
-    const existing = document.querySelector('script[data-razorpay-checkout="true"]')
-    if (existing) {
-      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true })
-      existing.addEventListener('error', () => resolve(false), { once: true })
-      return
-    }
-    const script = document.createElement('script')
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
-    script.async = true
-    script.dataset.razorpayCheckout = 'true'
-    script.onload = () => resolve(Boolean(window.Razorpay))
-    script.onerror = () => resolve(false)
-    document.body.appendChild(script)
-  })
 }
 
 const CartMain = () => {
@@ -182,6 +155,18 @@ const CartMain = () => {
                 ? prev
                 : pickDefaultAddressId(addrJson.data)
             )
+          }
+
+          const localCart = readStoredList(STORAGE_KEY)
+          if (localCart.length > 0) {
+            syncCartToServer(API_URL, localCart)
+          } else {
+            const cartRes = await fetch(`${API_URL}/cart`, { credentials: 'include' })
+            const cartJson = await cartRes.json().catch(() => null)
+            if (active && cartRes.ok && cartJson?.success && Array.isArray(cartJson.data) && cartJson.data.length > 0) {
+              setItems(cartJson.data)
+              writeList(STORAGE_KEY, cartJson.data)
+            }
           }
         } else if (meRes.status === 401 || meRes.status === 403) {
           setAuthUser(null)
@@ -269,6 +254,10 @@ const CartMain = () => {
   const persistCart = (next) => {
     setItems(next)
     writeList(STORAGE_KEY, next)
+    if (authUser && API_URL) {
+      if (next.length === 0) clearCartEverywhere(API_URL)
+      else syncCartToServer(API_URL, next)
+    }
   }
 
   const changeQty = (id, delta) => {
@@ -287,8 +276,10 @@ const CartMain = () => {
   }
 
   const clearCart = () => {
-    persistCart([])
+    setItems([])
+    clearCartEverywhere(authUser ? API_URL : '')
     setAppliedCoupon(null)
+    setCouponInput('')
     setCouponError('')
     showToast('Cart cleared')
   }
@@ -569,7 +560,7 @@ const CartMain = () => {
 
       const scriptReady = await loadRazorpayScript()
       if (!scriptReady || !window.Razorpay) {
-        showToast('Unable to load Razorpay gateway. Please check your internet connection.')
+        showToast('Unable to load payment gateway. Please check your internet connection.')
         return
       }
 
@@ -592,10 +583,32 @@ const CartMain = () => {
       }
 
       if (!initRes.ok || !initJson?.success || !initJson?.data?.razorpayOrderId) {
-        throw new Error(initJson?.message || 'Unable to start Razorpay checkout')
+        throw new Error(initJson?.message || 'Unable to start online checkout')
       }
 
       const rzpData = initJson.data
+      let attemptRecorded = false
+      const recordAttempt = async ({ paymentId = '', paymentStatus = 'Cancelled', reason = '' }) => {
+        if (attemptRecorded) return
+        attemptRecorded = true
+        try {
+          await fetch(`${API_URL}/orders/razorpay/cancel`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...payload,
+              razorpay_order_id: rzpData.razorpayOrderId,
+              razorpay_payment_id: paymentId,
+              paymentStatus,
+              reason,
+            }),
+          })
+        } catch {
+          /* ignore offline error */
+        }
+      }
+
       const options = {
         key: rzpData.keyId,
         amount: rzpData.amount,
@@ -617,10 +630,15 @@ const CartMain = () => {
         modal: {
           ondismiss: () => {
             setPlacingOrder(false)
-            showToast('Payment cancelled')
+            recordAttempt({
+              paymentStatus: 'Cancelled',
+              reason: 'Payment cancelled by customer at checkout',
+            })
+            showToast('Payment cancelled · Recorded in My Orders')
           },
         },
         handler: async (response) => {
+          attemptRecorded = true
           try {
             setPlacingOrder(true)
             const verifyRes = await fetch(`${API_URL}/orders/razorpay/verify`, {
@@ -644,11 +662,14 @@ const CartMain = () => {
               setAuthUser(verifyJson.user)
               writeAccount(verifyJson.user)
             }
+            setItems([])
+            await clearCartEverywhere(API_URL)
             setPlacedOrder(verifyJson.data)
-            persistCart([])
             setAppliedCoupon(null)
+            setCouponInput('')
             setCouponError('')
-            showToast('Payment verified & order placed!')
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+            showToast('Order placed! Your cart has been cleared.')
           } catch (verifyErr) {
             showToast(verifyErr?.message || 'Payment verification failed')
           } finally {
@@ -660,7 +681,13 @@ const CartMain = () => {
       const razorpayInstance = new window.Razorpay(options)
       razorpayInstance.on('payment.failed', (resp) => {
         setPlacingOrder(false)
-        showToast(resp?.error?.description || 'Payment failed. Please try again.')
+        const desc = resp?.error?.description || 'Payment failed. Please try again.'
+        recordAttempt({
+          paymentId: resp?.error?.metadata?.payment_id || '',
+          paymentStatus: 'Failed',
+          reason: desc,
+        })
+        showToast(desc)
       })
       razorpayInstance.open()
     } catch (err) {
@@ -683,19 +710,26 @@ const CartMain = () => {
             </h2>
             <p className="cartmain__empty-text">
               Thank you, <strong>{placedOrder.customerName}</strong>! Your order of{' '}
-              <strong>₹{Number(placedOrder.totalAmount || 0).toLocaleString('en-IN')}</strong> ({placedOrder.paymentMethod}
+              <strong>₹{Number(placedOrder.totalAmount || 0).toLocaleString('en-IN')}</strong> ({formatPaymentMethod(placedOrder.paymentMethod)}
               {placedOrder.paymentStatus ? ` · ${placedOrder.paymentStatus}` : ''}) has been placed for delivery to{' '}
               {placedOrder.shippingAddress?.city}, {placedOrder.shippingAddress?.state} -{' '}
               {placedOrder.shippingAddress?.pin}.
             </p>
             {placedOrder.razorpayPaymentId && (
               <p className="cartmain__confirmedMeta">
-                Razorpay Payment ID: <strong>{placedOrder.razorpayPaymentId}</strong>
+                Payment ID: <strong>{placedOrder.razorpayPaymentId}</strong>
               </p>
             )}
             <div className="cartmain__empty-actions">
-              <Link to="/profile?tab=orders" className="cartmain__checkout cartmain__checkout--small">
-                <FiShoppingBag /> View My Orders <FiArrowRight />
+              <Link
+                to={`/orders/${placedOrder._id}`}
+                state={{ order: placedOrder }}
+                className="cartmain__checkout cartmain__checkout--small"
+              >
+                <FiShoppingBag /> View Order Details <FiArrowRight />
+              </Link>
+              <Link to="/profile?tab=orders" className="cartmain__btn cartmain__btn--outline">
+                My Orders
               </Link>
               <Link to="/product" className="cartmain__btn cartmain__btn--outline">
                 Continue Shopping
@@ -906,9 +940,11 @@ const CartMain = () => {
                               <h3 className="cartmain__name">{line.name}</h3>
                             </Link>
                             <div className="cartmain__metaRow">
-                              <span className="cartmain__chip">
-                                <FiFeather /> {line.fragrance}
-                              </span>
+                              {line.fragrance && (
+                                <span className="cartmain__chip">
+                                  <FiFeather /> {line.fragrance}
+                                </span>
+                              )}
                               <span className="cartmain__unitPrice">
                                 <Money value={line.price} /> each
                               </span>
@@ -1080,13 +1116,13 @@ const CartMain = () => {
                     title={
                       authUser && !selectedAddress
                         ? 'Select a saved delivery address first to order'
-                        : 'Proceed to Checkout with Razorpay'
+                        : 'Proceed to Checkout'
                     }
                   >
                     <FiLock className="cartmain__checkout-lock" />
                     <span>
                       {checkingAuth
-                        ? 'Opening Razorpay...'
+                        ? 'Opening Payment...'
                         : placingOrder
                           ? 'Verifying Payment...'
                           : authUser && !selectedAddress

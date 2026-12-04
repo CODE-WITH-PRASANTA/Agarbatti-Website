@@ -454,8 +454,59 @@
 }
 
 /* fixed gap above the button, even when the card is taller */
-.homebestsellers__badge + .homebestsellers__btn {
+.homebestsellers__badge + .homebestsellers__btn,
+.homebestsellers__badge + .homebestsellers__qty {
   margin-top: auto;
+}
+
+.homebestsellers__qty {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: stretch;
+  width: 100%;
+  min-height: 43px;
+  margin-top: auto;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid var(--homebestsellers-gold);
+  background: linear-gradient(120deg, var(--homebestsellers-purple-deep), var(--homebestsellers-purple));
+  box-shadow: 0 8px 20px rgba(52, 8, 74, 0.24);
+}
+
+.homebestsellers__qty-btn {
+  border: 0;
+  background: transparent;
+  color: var(--homebestsellers-gold-light);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.homebestsellers__qty-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.homebestsellers__qty-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.homebestsellers__qty-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  border-left: 1px solid rgba(248, 224, 142, 0.24);
+  border-right: 1px solid rgba(248, 224, 142, 0.24);
+  user-select: none;
 }
 
 .homebestsellers__badge {

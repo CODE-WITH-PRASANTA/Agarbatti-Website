@@ -285,12 +285,14 @@
   background: linear-gradient(145deg, #d9a133, #8a5508);
 }
 
-.ManageOrder-statCard.is-processing {
+.ManageOrder-statCard.is-processing,
+.ManageOrder-statCard.is-shipped {
   background: linear-gradient(135deg, #f6ebfc, #e6d2f5);
   border-color: #cfa9e6;
 }
 
-.ManageOrder-statCard.is-processing .ManageOrder-statIcon {
+.ManageOrder-statCard.is-processing .ManageOrder-statIcon,
+.ManageOrder-statCard.is-shipped .ManageOrder-statIcon {
   background: linear-gradient(145deg, #8a3aa5, #4a1560);
 }
 
@@ -802,6 +804,8 @@
 }
 
 .ManageOrder-status.is-delivered { color: #2f7d3a; background: #dff1dc; }
+.ManageOrder-status.is-shipped { color: #2856a3; background: #dce9fc; }
+.ManageOrder-status.is-out-for-delivery { color: #6b2c8a; background: #f1defb; }
 .ManageOrder-status.is-processing { color: #b8620f; background: #fde0bd; }
 .ManageOrder-status.is-pending { color: #a8780a; background: #fdefbd; }
 .ManageOrder-status.is-cancelled { color: #c0303f; background: #fde4e7; }
@@ -1114,6 +1118,10 @@
   gap: 8px;
 }
 
+.ManageOrder-choiceGrid.is-six {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .ManageOrder-choice {
   display: inline-flex;
   align-items: center;
@@ -1135,9 +1143,238 @@
 }
 
 .ManageOrder-choice.is-on.is-delivered { color: #2f7d3a; background: #dff1dc; border-color: #9fd199; }
+.ManageOrder-choice.is-on.is-shipped { color: #2856a3; background: #dce9fc; border-color: #9ec0f4; }
+.ManageOrder-choice.is-on.is-out-for-delivery { color: #6b2c8a; background: #f1defb; border-color: #c89ce3; }
 .ManageOrder-choice.is-on.is-processing { color: #b8620f; background: #fde0bd; border-color: #f0b878; }
 .ManageOrder-choice.is-on.is-pending { color: #a8780a; background: #fdefbd; border-color: #ecd075; }
 .ManageOrder-choice.is-on.is-cancelled { color: #c0303f; background: #fde4e7; border-color: #f0a2ac; }
+
+.ManageOrder-readonlySummary {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1.5px solid #efe0c9;
+}
+
+.ManageOrder-readonlySummary > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ManageOrder-readonlySummary span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mo-muted);
+}
+
+.ManageOrder-readonlySummary strong {
+  font-size: 13.5px;
+  color: var(--mo-plum-900);
+  word-break: break-word;
+}
+
+.ManageOrder-trackingBox {
+  grid-column: 1 / -1;
+  padding: 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f6f9ff 0%, #fffdf8 100%);
+  border: 1.5px solid #c9daf6;
+  box-shadow: 0 10px 24px rgba(40, 86, 163, 0.08);
+  animation: ManageOrder-pop 0.2s ease;
+}
+
+.ManageOrder-trackingBox.is-agent {
+  background: linear-gradient(135deg, #fbf4ff 0%, #fffaf2 100%);
+  border-color: #dec3f0;
+  box-shadow: 0 10px 24px rgba(91, 31, 110, 0.09);
+}
+
+.ManageOrder-trackingHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed rgba(91, 31, 110, 0.16);
+}
+
+.ManageOrder-trackingBadge {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ManageOrder-trackingBadge.is-shipped {
+  background: #dce9fc;
+  color: #2856a3;
+}
+
+.ManageOrder-trackingBadge.is-agent {
+  background: linear-gradient(120deg, var(--mo-plum-700), var(--mo-plum-900));
+  color: #f4d36a;
+}
+
+.ManageOrder-trackingHint {
+  font-size: 11.5px;
+  color: var(--mo-muted);
+}
+
+.ManageOrder-trackingTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--mo-plum-900);
+}
+
+.ManageOrder-trackingGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ManageOrder-dateQuickRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ManageOrder-datePill {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1.5px solid var(--mo-line);
+  background: #ffffff;
+  color: var(--mo-plum-700);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ManageOrder-datePill:hover {
+  border-color: #d9a441;
+}
+
+.ManageOrder-datePill.is-on {
+  border-color: var(--mo-plum-900);
+  background: linear-gradient(135deg, var(--mo-plum-700), var(--mo-plum-900));
+  color: #f4d36a;
+  box-shadow: 0 6px 14px rgba(91, 31, 110, 0.25);
+}
+
+.ManageOrder-dateCustom {
+  width: auto !important;
+  min-width: 170px;
+  height: 44px !important;
+}
+
+.ManageOrder-hubRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ManageOrder-hubRow .ManageOrder-input {
+  flex: 1 1 180px;
+}
+
+.ManageOrder-hubDateInput {
+  flex: 0 0 156px !important;
+  width: 156px !important;
+}
+
+.ManageOrder-hubChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ManageOrder-hubChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #d5bce8;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--mo-plum-900);
+}
+
+.ManageOrder-hubChip.is-readonly {
+  padding-right: 12px;
+}
+
+.ManageOrder-hubChip b {
+  color: var(--mo-plum-500);
+}
+
+.ManageOrder-hubChip button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: #fde4e7;
+  color: #c0303f;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ManageOrder-trackingPanel {
+  display: grid;
+  gap: 12px;
+}
+
+.ManageOrder-trackingMeta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ManageOrder-trackingMeta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #fffaf2;
+  border: 1px solid #f1e0c8;
+}
+
+.ManageOrder-trackingMeta span,
+.ManageOrder-hubView > span {
+  font-size: 11.5px;
+  color: var(--mo-muted);
+}
+
+.ManageOrder-trackingMeta strong {
+  font-size: 13px;
+  color: var(--mo-plum-900);
+}
 
 /* rich text editor */
 .ManageOrder-editor {
@@ -1241,7 +1478,7 @@
 
 .ManageOrder-timeline {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
   margin: 0;
   padding: 18px 8px 14px;
@@ -1842,7 +2079,8 @@
   color: #a8780a;
 }
 
-.ManageOrder-payBadge.is-failed {
+.ManageOrder-payBadge.is-failed,
+.ManageOrder-payBadge.is-cancelled {
   background: #fde4e7;
   color: #c0303f;
 }
@@ -1869,7 +2107,24 @@
 }
 
 @media (max-width: 640px) {
-  .ManageOrder-choiceGrid.is-five {
+  .ManageOrder-choiceGrid.is-five,
+  .ManageOrder-choiceGrid.is-six,
+  .ManageOrder-trackingGrid,
+  .ManageOrder-trackingMeta {
+    grid-template-columns: 1fr;
+  }
+
+  .ManageOrder-choiceGrid.is-six,
+  .ManageOrder-readonlySummary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ManageOrder-timeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 8px;
+  }
+
+  .ManageOrder-timelineStep:not(:first-child)::before {
+    display: none;
   }
 }

@@ -57,6 +57,26 @@ const userSchema = new mongoose.Schema(
       default: "",
       select: false,
     },
+    passwordOtpHash: {
+      type: String,
+      default: "",
+      select: false,
+    },
+    passwordOtpExpiresAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    passwordOtpVerified: {
+      type: Boolean,
+      default: false,
+      select: false,
+    },
+    passwordOtpAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
     provider: {
       type: String,
       enum: ["local", "google"],
