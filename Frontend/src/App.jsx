@@ -23,8 +23,11 @@ import TermCondition from "./Pages/TermCondition/TermCondition.jsx";
 
 import FloatingIcons from "./Components/FloatingIcons/FloatingIcons.jsx";
 import PageLoader from "./Components/PageLoader/PageLoader.jsx";
+
 import Products from "./Pages/Products/Products.jsx";
 import ProductDetails from "./Pages/ProductDetails/ProductDetails.jsx";
+
+import Blog from "./Pages/Blog/Blog.jsx";
 import BlogDetails from "./Pages/BlogDetails/BlogDetails.jsx";
 import OrderDetails from "./Pages/OrderDetails/OrderDetails.jsx";
 
@@ -66,21 +69,34 @@ const InitialPageLoader = () => {
 const App = () => {
   useEffect(() => {
     if (!API_URL) return undefined;
+
     let active = true;
-    fetch(`${API_URL}/auth/me`, { credentials: "include" })
+
+    fetch(`${API_URL}/auth/me`, {
+      credentials: "include",
+    })
       .then(async (res) => {
         if (!active) return;
+
         const data = await res.json().catch(() => null);
+
         if (res.ok && data?.success && data?.data) {
-          localStorage.setItem(ACCOUNT_KEY, JSON.stringify(data.data));
+          localStorage.setItem(
+            ACCOUNT_KEY,
+            JSON.stringify(data.data)
+          );
         } else if (res.status === 401 || res.status === 403) {
           localStorage.removeItem(ACCOUNT_KEY);
         }
-        window.dispatchEvent(new Event("devguru-store-updated"));
+
+        window.dispatchEvent(
+          new Event("devguru-store-updated")
+        );
       })
       .catch(() => {
-        /* ignore offline error */
+        // Ignore offline error
       });
+
     return () => {
       active = false;
     };
@@ -96,19 +112,28 @@ const App = () => {
       <Navbar />
 
       <Routes>
+        {/* Home and General Pages */}
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<About />} />
         <Route path="/faq" element={<Faq />} />
         <Route path="/contact" element={<Contact />} />
+
+        {/* Account Pages */}
         <Route path="/login" element={<Account />} />
         <Route path="/profile" element={<Account />} />
         <Route path="/wishlist" element={<Wishlist />} />
         <Route path="/cart" element={<Cart />} />
-        <Route path="/product" element={<Products/>} />
-        <Route path="/product/:slug" element={<ProductDetails/>} />
-        <Route path="/blog/:slug" element={<BlogDetails/>} />
-        <Route path="/orders/:id" element={<OrderDetails/>} />
+        <Route path="/orders/:id" element={<OrderDetails />} />
 
+        {/* Product Pages */}
+        <Route path="/product" element={<Products />} />
+        <Route path="/product/:slug" element={<ProductDetails />} />
+
+        {/* Blog Pages */}
+        <Route path="/blog" element={<Blog />} />
+        <Route path="/blogs/:slug" element={<BlogDetails />} />
+
+        {/* Policy Pages */}
         <Route
           path="/privacy-policy"
           element={<PrivacyPolicy />}

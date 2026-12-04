@@ -147,17 +147,52 @@ const getBlogById = async (req, res) => {
 
 const getBlogBySlug = async (req, res) => {
   try {
-    const slug = String(req.params.slug || "").trim().toLowerCase();
-    const blog = await Blog.findOne({ slug }).populate(
-      "category",
-      "name slug isActive"
-    );
+    const rawSlug = decodeURIComponent(req.params.slug || "").trim();
+    const lowerSlug = rawSlug.toLowerCase();
+    const normalized = toSlug(rawSlug);
+    const statusFilter = req.query.preview === "true" ? {} : { status: "Published" };
+
+    let blog = null;
+    if (mongoose.Types.ObjectId.isValid(rawSlug)) {
+      blog = await Blog.findOne({ _id: rawSlug, ...statusFilter }).populate(
+        "category",
+        "name slug isActive"
+      );
+    }
+
+    if (!blog && lowerSlug) {
+      blog = await Blog.findOne({ slug: lowerSlug, ...statusFilter }).populate(
+        "category",
+        "name slug isActive"
+      );
+    }
+
+    if (!blog && normalized && normalized !== lowerSlug) {
+      blog = await Blog.findOne({ slug: normalized, ...statusFilter }).populate(
+        "category",
+        "name slug isActive"
+      );
+    }
+
+    if (!blog) {
+      const candidates = await Blog.find(statusFilter).populate(
+        "category",
+        "name slug isActive"
+      );
+      blog =
+        candidates.find(
+          (b) => toSlug(b.title) === lowerSlug || toSlug(b.title) === normalized
+        ) || null;
+    }
+
     if (!blog) {
       return res.status(404).json({
         success: false,
         message: "Blog not found",
       });
     }
+
+    await Blog.updateOne({ _id: blog._id }, { $inc: { views: 1 } }).catch(() => {});
 
     return res.status(200).json({
       success: true,
