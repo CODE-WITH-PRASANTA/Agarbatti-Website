@@ -24,6 +24,8 @@ import FloatingIcons from "./Components/FloatingIcons/FloatingIcons.jsx";
 import PageLoader from "./Components/PageLoader/PageLoader.jsx";
 import Products from "./Pages/Products/Products.jsx";
 import ProductDetails from "./Pages/ProductDetails/ProductDetails.jsx";
+import Blog from "./Pages/Blog/Blog.jsx";
+import BlogDetails from "./Pages/BlogDetails/BlogDetails.jsx";
 
 // Scroll to top
 const ScrollToTop = () => {
@@ -76,6 +78,9 @@ const App = () => {
         <Route path="/cart" element={<Cart />} />
         <Route path="/product" element={<Products/>} />
         <Route path="/product-details" element={<ProductDetails/>} />
+
+        <Route path="/blog" element={<Blog/>} />
+        <Route path="/blog-details" element={<BlogDetails/>} />
 
         <Route
           path="/privacy-policy"

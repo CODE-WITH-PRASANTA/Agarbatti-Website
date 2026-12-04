@@ -56,17 +56,18 @@ const Navbar = () => {
         {/* Right links + buttons */}
         <div className="navbar__right">
           <nav className="navbar__menu navbar__menu--right" aria-label="Secondary">
+            <NavLink to="/blog" className={linkClass}>Blog</NavLink>
             <NavLink to="/faq" className={linkClass}>FAQ</NavLink>
             <NavLink to="/contact" className={linkClass}>Contact</NavLink>
           </nav>
 
           <div className="navbar__actions">
-            <Link to="/account" className="navbar__btn navbar__btn--account">
+            <Link to="/account" className="navbar__btn navbar__btn--account" aria-label="Account">
               <FiUser className="navbar__btn-icon" />
               <span className="navbar__btn-text">Account</span>
             </Link>
 
-            <Link to="/cart" className="navbar__btn navbar__btn--cart">
+            <Link to="/cart" className="navbar__btn navbar__btn--cart" aria-label="Cart">
               <FiShoppingCart className="navbar__btn-icon" />
               <span className="navbar__btn-text">Add to Cart</span>
               <span className="navbar__badge">{cartCount}</span>
@@ -98,6 +99,7 @@ const Navbar = () => {
           <NavLink to="/" end className={linkClass} onClick={closeMenu}>Home</NavLink>
           <NavLink to="/about" className={linkClass} onClick={closeMenu}>About</NavLink>
           <NavLink to="/product" className={linkClass} onClick={closeMenu}>Product</NavLink>
+          <NavLink to="/blog" className={linkClass} onClick={closeMenu}>Blog</NavLink>
           <NavLink to="/faq" className={linkClass} onClick={closeMenu}>FAQ</NavLink>
           <NavLink to="/contact" className={linkClass} onClick={closeMenu}>Contact</NavLink>
         </nav>
