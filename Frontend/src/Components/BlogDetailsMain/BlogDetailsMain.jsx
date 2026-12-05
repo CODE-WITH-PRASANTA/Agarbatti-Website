@@ -5,10 +5,11 @@ import {
   FiArrowRight,
   FiCalendar,
   FiCheck,
-  FiClock,
   FiFolder,
+  FiMessageSquare,
   FiShare2,
   FiShoppingBag,
+  FiStar,
   FiTag,
   FiUser,
 } from 'react-icons/fi'
@@ -16,6 +17,16 @@ import './BlogDetailsMain.css'
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 const BACKEND_ORIGIN = API_URL.replace(/\/api$/i, '')
+const ACCOUNT_KEY = 'devguruAccountUser'
+
+const readStoredAccount = () => {
+  try {
+    const raw = localStorage.getItem(ACCOUNT_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
 
 const resolveMediaUrl = (path) => {
   if (!path) return ''
@@ -74,24 +85,46 @@ const formatDate = (dateValue) => {
   })
 }
 
-const BlogDetailsMain = ({ stickyOffset = 20 }) => {
-  const { slug } = useParams()
-  const location = useLocation()
-  const stateBlog =
-    location.state?.blog &&
-    (!slug ||
-      toSlug(location.state.blog.slug) === toSlug(slug) ||
-      location.state.blog.slug === slug)
-      ? location.state.blog
-      : null
-
+const BlogDetailsMainInner = ({ slug, stateBlog, stickyOffset = 20 }) => {
   const [article, setArticle] = useState(stateBlog)
   const [allBlogs, setAllBlogs] = useState([])
   const [loading, setLoading] = useState(!stateBlog)
   const [error, setError] = useState('')
   const [category, setCategory] = useState(null)
   const [copied, setCopied] = useState(false)
+  const [comments, setComments] = useState([])
+  const [commentForm, setCommentForm] = useState(() => {
+    const acct = readStoredAccount()
+    return {
+      name: acct?.name || '',
+      email: acct?.email || '',
+      rating: 5,
+      comment: '',
+    }
+  })
+  const [hoverRating, setHoverRating] = useState(0)
+  const [commentSubmitting, setCommentSubmitting] = useState(false)
+  const [commentError, setCommentError] = useState('')
+  const [commentSuccess, setCommentSuccess] = useState('')
   const sidebarRef = useRef(null)
+
+  useEffect(() => {
+    if (!API_URL || !article?.id) return undefined
+
+    let active = true
+    fetch(`${API_URL}/blog-reviews/blog/${encodeURIComponent(article.id)}`)
+      .then((res) => res.json().catch(() => null).then((json) => ({ ok: res.ok, json })))
+      .then(({ ok, json }) => {
+        if (!active || !ok || !json?.success) return
+        setComments(Array.isArray(json.data) ? json.data : [])
+      })
+      .catch(() => {
+        /* ignore offline error */
+      })
+    return () => {
+      active = false
+    }
+  }, [article?.id])
 
   useEffect(() => {
     if (!API_URL) return undefined
@@ -186,6 +219,59 @@ const BlogDetailsMain = ({ stickyOffset = 20 }) => {
     }
   }
 
+  const handleCommentSubmit = async (e) => {
+    e.preventDefault()
+    setCommentError('')
+    setCommentSuccess('')
+
+    const name = commentForm.name.trim()
+    const email = commentForm.email.trim().toLowerCase()
+    const comment = commentForm.comment.trim()
+    const rating = Number(commentForm.rating)
+
+    if (name.length < 2) {
+      setCommentError('Please enter your name (at least 2 characters).')
+      return
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setCommentError('Please enter a valid email address.')
+      return
+    }
+    if (!comment) {
+      setCommentError('Please write your comment.')
+      return
+    }
+
+    try {
+      setCommentSubmitting(true)
+      const acct = readStoredAccount()
+      const res = await fetch(`${API_URL}/blog-reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          blogId: article?.id,
+          blogSlug: article?.slug || slug,
+          userId: acct?._id || acct?.id || undefined,
+          name,
+          email,
+          rating: Number.isInteger(rating) ? rating : 5,
+          comment,
+        }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || 'Could not submit your comment.')
+      }
+
+      setCommentForm((prev) => ({ ...prev, comment: '', rating: 5 }))
+      setCommentSuccess(json.message || 'Thank you! Your comment has been submitted.')
+    } catch (err) {
+      setCommentError(err?.message || 'Failed to submit comment.')
+    } finally {
+      setCommentSubmitting(false)
+    }
+  }
+
   if (loading && !article) {
     return (
       <section className="BlogDetailsMain">
@@ -213,6 +299,7 @@ const BlogDetailsMain = ({ stickyOffset = 20 }) => {
   return (
     <section className="BlogDetailsMain">
       <div className="BlogDetailsMain-container">
+        <div className="BlogDetailsMain-mainCol">
         <article className="BlogDetailsMain-article">
           <div className="BlogDetailsMain-topBar">
             <Link to="/blog" className="BlogDetailsMain-backLink">
@@ -242,9 +329,9 @@ const BlogDetailsMain = ({ stickyOffset = 20 }) => {
             </div>
           )}
 
-          {(article.category || article.readTime || formattedDate || article.author || article.excerpt) && (
+          {(article.category || formattedDate || article.author || article.excerpt) && (
             <header className="BlogDetailsMain-articleHead">
-              {(article.category || article.readTime || formattedDate || article.author) && (
+              {(article.category || formattedDate || article.author) && (
                 <div className="BlogDetailsMain-meta">
                   {article.category && (
                     <span className="BlogDetailsMain-metaPill is-category">
@@ -257,12 +344,6 @@ const BlogDetailsMain = ({ stickyOffset = 20 }) => {
                       <FiCalendar />
                       {formattedDate}
                     </time>
-                  )}
-                  {article.readTime && (
-                    <span className="BlogDetailsMain-metaPill">
-                      <FiClock />
-                      {article.readTime}
-                    </span>
                   )}
                   {article.author && (
                     <span className="BlogDetailsMain-metaPill">
@@ -299,6 +380,149 @@ const BlogDetailsMain = ({ stickyOffset = 20 }) => {
             </div>
           )}
         </article>
+
+        {/* Blog Comments & Review Section */}
+        <section className="BlogDetailsMain-commentsCard" aria-label="Comments">
+          <div className="BlogDetailsMain-commentsHeader">
+            <div>
+              <h2>
+                <FiMessageSquare /> Comments{' '}
+                <span>({comments.length})</span>
+              </h2>
+              <p>Reader feedback and reflections on this article.</p>
+            </div>
+          </div>
+
+          <div className="BlogDetailsMain-commentList">
+            {comments.length === 0 ? (
+              <div className="BlogDetailsMain-commentEmpty">
+                No comments yet — be the first to share your thoughts!
+              </div>
+            ) : (
+              comments.map((item) => (
+                <article key={item._id} className="BlogDetailsMain-commentItem">
+                  <div className="BlogDetailsMain-commentHead">
+                    <span className="BlogDetailsMain-commentAvatar">
+                      {String(item.name || 'R').charAt(0).toUpperCase()}
+                    </span>
+                    <div className="BlogDetailsMain-commentAuthorMeta">
+                      <strong>{item.name}</strong>
+                      <small>{formatDate(item.publishedAt || item.createdAt)}</small>
+                    </div>
+                    <div className="BlogDetailsMain-commentStars" aria-label={`${item.rating} out of 5 stars`}>
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <FiStar
+                          key={s}
+                          className={s <= (Number(item.rating) || 5) ? 'is-filled' : ''}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <p className="BlogDetailsMain-commentText">{item.comment}</p>
+                </article>
+              ))
+            )}
+          </div>
+
+          <div className="BlogDetailsMain-commentFormWrap">
+            <div className="BlogDetailsMain-commentFormIntro">
+              <h3>Leave a Comment</h3>
+              <p>Share your thoughts on this article. Only one comment per email is allowed per post.</p>
+            </div>
+
+            <form className="BlogDetailsMain-commentForm" onSubmit={handleCommentSubmit} noValidate>
+              <div className="BlogDetailsMain-commentTopRow">
+                <div className="BlogDetailsMain-commentFields">
+                  <label className="BlogDetailsMain-commentField">
+                    <span>Your Name *</span>
+                    <input
+                      type="text"
+                      placeholder="Enter your name"
+                      value={commentForm.name}
+                      onChange={(e) =>
+                        setCommentForm((prev) => ({ ...prev, name: e.target.value }))
+                      }
+                      required
+                    />
+                  </label>
+
+                  <label className="BlogDetailsMain-commentField">
+                    <span>Email Address *</span>
+                    <input
+                      type="email"
+                      placeholder="you@example.com"
+                      value={commentForm.email}
+                      onChange={(e) =>
+                        setCommentForm((prev) => ({ ...prev, email: e.target.value }))
+                      }
+                      required
+                    />
+                  </label>
+                </div>
+
+                <div className="BlogDetailsMain-commentRatingBox">
+                  <span className="BlogDetailsMain-commentFieldLabel">Article Rating</span>
+                  <div className="BlogDetailsMain-starRow" role="radiogroup" aria-label="Article rating">
+                    {[1, 2, 3, 4, 5].map((star) => {
+                      const active = (hoverRating || commentForm.rating) >= star
+                      return (
+                        <button
+                          key={star}
+                          type="button"
+                          role="radio"
+                          aria-checked={commentForm.rating === star}
+                          aria-label={`${star} star${star > 1 ? 's' : ''}`}
+                          className={`BlogDetailsMain-starBtn${active ? ' is-active' : ''}`}
+                          onMouseEnter={() => setHoverRating(star)}
+                          onMouseLeave={() => setHoverRating(0)}
+                          onClick={() => setCommentForm((prev) => ({ ...prev, rating: star }))}
+                        >
+                          <FiStar />
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <label className="BlogDetailsMain-commentField">
+                <span>Your Comment *</span>
+                <textarea
+                  rows={4}
+                  maxLength={1000}
+                  placeholder="Write your thoughts, questions, or feedback about this blog..."
+                  value={commentForm.comment}
+                  onChange={(e) =>
+                    setCommentForm((prev) => ({ ...prev, comment: e.target.value }))
+                  }
+                  required
+                />
+                <small>{commentForm.comment.trim().length}/1000</small>
+              </label>
+
+              {commentError && (
+                <div className="BlogDetailsMain-commentAlert is-error" role="alert">
+                  {commentError}
+                </div>
+              )}
+
+              {commentSuccess && (
+                <div className="BlogDetailsMain-commentAlert is-success" role="status">
+                  {commentSuccess}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="BlogDetailsMain-commentSubmit"
+                disabled={commentSubmitting}
+              >
+                {commentSubmitting ? 'Posting Comment...' : 'Post Comment'}
+              </button>
+            </form>
+          </div>
+        </section>
+        </div>
 
         <aside className="BlogDetailsMain-sidebar" ref={sidebarRef}>
           {recent.length > 0 && (
@@ -398,6 +622,27 @@ const BlogDetailsMain = ({ stickyOffset = 20 }) => {
         </aside>
       </div>
     </section>
+  )
+}
+
+const BlogDetailsMain = ({ stickyOffset = 20 }) => {
+  const { slug } = useParams()
+  const location = useLocation()
+  const stateBlog =
+    location.state?.blog &&
+    (!slug ||
+      toSlug(location.state.blog.slug) === toSlug(slug) ||
+      location.state.blog.slug === slug)
+      ? location.state.blog
+      : null
+
+  return (
+    <BlogDetailsMainInner
+      key={slug || '__default'}
+      slug={slug}
+      stateBlog={stateBlog}
+      stickyOffset={stickyOffset}
+    />
   )
 }
 

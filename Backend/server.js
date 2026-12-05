@@ -16,6 +16,7 @@ const orderRoutes = require("./routes/orderRoutes");
 const addressRoutes = require("./routes/addressRoutes");
 const cartRoutes = require("./routes/cartRoutes");
 const blogRoutes = require("./routes/blogRoutes");
+const blogReviewRoutes = require("./routes/blogReviewRoutes");
 const testimonialRoutes = require("./routes/testimonialRoutes");
 const User = require("./models/User");
 const ProductReview = require("./models/ProductReview");
@@ -49,6 +50,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/addresses", addressRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/blogs", blogRoutes);
+app.use("/api/blog-reviews", blogReviewRoutes);
 app.use("/api/testimonials", testimonialRoutes);
 
 const startServer = async () => {

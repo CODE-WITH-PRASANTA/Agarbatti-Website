@@ -72,6 +72,11 @@ const menuItems = [
         path: "/blogs",
         icon: <FiFileText size={16} />,
       },
+      {
+        text: "Blog Reviews",
+        path: "/blogs/reviews",
+        icon: <FiStar size={16} />,
+      },
     ],
   },
   {

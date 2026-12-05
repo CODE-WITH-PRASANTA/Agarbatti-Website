@@ -108,6 +108,64 @@
   cursor: wait;
 }
 
+/* Draft / Published Toggle Switch */
+.ManageProductReview-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 11px 4px 5px;
+  border-radius: 999px;
+  border: 1.5px solid #edd699;
+  background: #fff7df;
+  color: #8c5a00;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.ManageProductReview-switchTrack {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: #e1b853;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+}
+
+.ManageProductReview-switchKnob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.ManageProductReview-switch.is-published {
+  border-color: #a9dbb2;
+  background: #e4f5e7;
+  color: #21662b;
+}
+
+.ManageProductReview-switch.is-published .ManageProductReview-switchTrack {
+  background: #2f8f3f;
+}
+
+.ManageProductReview-switch.is-published .ManageProductReview-switchKnob {
+  transform: translateX(16px);
+}
+
+.ManageProductReview-switch:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .ManageProductReview-modalProduct {
   display: flex;
   align-items: center;
